@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "Decide",
+    "slug": "decide-mobile",
+    "scheme": "decide",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "android": {
+      "versionCode": 1,
+      "package": "com.decide.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#F4F1EA"
+      }
+    }
+  }
+}
