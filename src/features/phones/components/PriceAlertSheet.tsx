@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import {
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -14,32 +15,134 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { createPriceAlert } from '@/api/alerts'
+import {
+  createAlertPremiumCheckout,
+  createPriceAlert,
+  getMyAlertEntitlement,
+  verifyAlertPremiumCheckout,
+} from '@/api/alerts'
 import { myPriceAlertsQueryKey } from '@/api/alerts'
+import { watchlistQueryKey } from '@/api/saved'
 import { AppButton } from '@/components/ui/AppButton'
+import { STORE_LABELS } from '@/constants/assistant'
 import { getMobileCapabilityCopy } from '@/config/mobileCapabilities'
 import { theme } from '@/constants/theme'
 import { useAuthStore } from '@/store/auth-store'
+import { AlertEntitlement, PriceAlert, StoreType } from '@/types/domain'
 import { formatFullNaira } from '@/utils/formatNaira'
 
 interface PriceAlertSheetProps {
   phoneId: number
   phoneName: string
+  variantId?: number | null
+  variantLabel?: string | null
   redirectTo?: string
   lowestPrice?: number | null
   buttonLabel?: string
   buttonVariant?: 'primary' | 'secondary' | 'ghost'
   fullWidth?: boolean
+  onSuccess?: (alert: PriceAlert) => void
+}
+
+const ProToggleCard = ({
+  enabled,
+  disabled,
+  title,
+  description,
+  tone,
+  onPress,
+}: {
+  enabled: boolean
+  disabled: boolean
+  title: string
+  description: string
+  tone: 'smart' | 'marketplace'
+  onPress: () => void
+}) => {
+  const activeColor = tone === 'marketplace' ? theme.colors.warning : theme.colors.accentBrand
+  const activeBackground =
+    tone === 'marketplace' ? theme.colors.warningSubtle : theme.colors.accentSubtle
+  const inactiveBackground = disabled ? theme.colors.surfaceHigh : theme.colors.surface
+  const borderColor = enabled
+    ? activeColor
+    : disabled
+      ? theme.colors.stroke
+      : theme.colors.strokeStrong
+
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: enabled, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        padding: theme.spacing.md,
+        borderRadius: theme.radii.lg,
+        borderWidth: 1,
+        borderColor,
+        backgroundColor: enabled ? activeBackground : inactiveBackground,
+        opacity: disabled ? 0.72 : pressed ? 0.9 : 1,
+        gap: theme.spacing.xs,
+      })}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm }}>
+        <View
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: theme.radii.sm,
+            borderWidth: 2,
+            borderColor: enabled ? activeColor : theme.colors.strokeStrong,
+            backgroundColor: enabled ? activeColor : theme.colors.surface,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginTop: 1,
+          }}
+        >
+          {enabled ? (
+            <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '900', lineHeight: 18 }}>
+              ✓
+            </Text>
+          ) : null}
+        </View>
+
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text style={{ color: theme.colors.ink, fontSize: 13, fontWeight: '900' }}>
+            {title}
+          </Text>
+          <Text style={{ color: theme.colors.inkSoft, fontSize: 12, lineHeight: 18 }}>
+            {description}
+          </Text>
+          <Text
+            style={{
+              color: disabled ? theme.colors.inkMuted : activeColor,
+              fontSize: 11,
+              fontWeight: '800',
+            }}
+          >
+            {disabled
+              ? 'Upgrade to Pro to use this'
+              : enabled
+                ? 'Enabled - tap to turn off'
+                : 'Tap to enable'}
+          </Text>
+        </View>
+      </View>
+    </Pressable>
+  )
 }
 
 export const PriceAlertSheet = ({
   phoneId,
   phoneName,
+  variantId,
+  variantLabel,
   redirectTo = '/phones',
   lowestPrice,
   buttonLabel = 'Set price alert',
   buttonVariant = 'secondary',
   fullWidth = true,
+  onSuccess,
 }: PriceAlertSheetProps) => {
   const insets = useSafeAreaInsets()
   const { height } = useWindowDimensions()
@@ -48,11 +151,17 @@ export const PriceAlertSheet = ({
   const userEmail = user?.email ?? null
   const [open, setOpen] = useState(false)
   const [targetPrice, setTargetPrice] = useState('')
-  const [store, setStore] = useState<'' | 'jumia' | 'slot'>('')
+  const [store, setStore] = useState<'' | StoreType>('')
+  const [nearbyDealsEnabled, setNearbyDealsEnabled] = useState(false)
+  const [marketplaceAlertsEnabled, setMarketplaceAlertsEnabled] = useState(false)
+  const [entitlement, setEntitlement] = useState<AlertEntitlement | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [upgradeLoading, setUpgradeLoading] = useState(false)
+  const [pendingReference, setPendingReference] = useState<string | null>(null)
   const isSignedIn = Boolean(userEmail)
+  const isPro = entitlement?.plan === 'premium'
   const capabilityCopy = getMobileCapabilityCopy('authenticated_alerts', isSignedIn)
   const sheetMaxHeight = Math.min(height - insets.top - theme.spacing.lg, 720)
   const footerBottomPadding = Math.max(theme.spacing.md, insets.bottom + theme.spacing.xs)
@@ -65,14 +174,80 @@ export const PriceAlertSheet = ({
   const reset = () => {
     setTargetPrice('')
     setStore('')
+    setNearbyDealsEnabled(false)
+    setMarketplaceAlertsEnabled(false)
     setError(null)
     setSuccess(null)
     setSubmitting(false)
+    setPendingReference(null)
   }
 
   const close = () => {
     setOpen(false)
     setError(null)
+  }
+
+  const loadEntitlement = async () => {
+    if (!isSignedIn) return
+
+    try {
+      const nextEntitlement = await getMyAlertEntitlement()
+      setEntitlement(nextEntitlement)
+      setNearbyDealsEnabled(nextEntitlement.smart_nearby_alerts_enabled)
+    } catch {
+      setEntitlement(null)
+    }
+  }
+
+  const startUpgrade = async () => {
+    if (!isSignedIn) {
+      setError('Sign in to upgrade to Alert Pro.')
+      return
+    }
+
+    setError(null)
+    setSuccess(null)
+    setUpgradeLoading(true)
+
+    try {
+      const checkout = await createAlertPremiumCheckout()
+      setPendingReference(checkout.reference)
+      await Linking.openURL(checkout.checkout_url)
+      setSuccess(
+        'Complete the payment page, then return here and tap Refresh Pro status.'
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not start Alert Pro checkout.')
+    } finally {
+      setUpgradeLoading(false)
+    }
+  }
+
+  const refreshProStatus = async () => {
+    if (!pendingReference) {
+      await loadEntitlement()
+      return
+    }
+
+    setUpgradeLoading(true)
+    setError(null)
+
+    try {
+      const result = await verifyAlertPremiumCheckout(pendingReference)
+      setEntitlement(result.entitlement)
+
+      if (result.entitlement.plan === 'premium') {
+        setNearbyDealsEnabled(true)
+        setSuccess('Alert Pro is active. Smart Nearby Alerts and Jiji leads are unlocked.')
+        setPendingReference(null)
+      } else {
+        setSuccess('Payment is not confirmed yet. Give it a moment, then refresh again.')
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not refresh Alert Pro status.')
+    } finally {
+      setUpgradeLoading(false)
+    }
   }
 
   const submit = async () => {
@@ -99,18 +274,27 @@ export const PriceAlertSheet = ({
 
     setSubmitting(true)
     try {
-      await createPriceAlert({
+      const alert = await createPriceAlert({
         phone_id: normalizedPhoneId,
+        variant_id: variantId ?? undefined,
         target_price: parsedTargetPrice,
         store: store || undefined,
+        nearby_deals_enabled: nearbyDealsEnabled,
+        marketplace_alerts_enabled: marketplaceAlertsEnabled || store === 'jiji',
+        max_above_target_percent: nearbyDealsEnabled ? 15 : 0,
       })
 
       await queryClient.invalidateQueries({
         queryKey: myPriceAlertsQueryKey(user?.id),
       })
+      await queryClient.invalidateQueries({
+        queryKey: watchlistQueryKey(user?.id),
+      })
+
+      onSuccess?.(alert)
 
       setSuccess(
-        `Decide will email ${userEmail} when ${phoneName} drops to ${formatFullNaira(parsedTargetPrice)}${store ? ` on ${store === 'slot' ? 'Slot' : 'Jumia'}` : ' on any store'}.`
+        `Decide will email ${userEmail} when ${phoneName} drops to ${formatFullNaira(parsedTargetPrice)}${store ? ` on ${STORE_LABELS[store] ?? store}` : ' on any trusted store'}.`
       )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create the price alert.')
@@ -126,6 +310,7 @@ export const PriceAlertSheet = ({
         variant={buttonVariant}
         onPress={() => {
           reset()
+          void loadEntitlement()
           setOpen(true)
         }}
       >
@@ -189,6 +374,11 @@ export const PriceAlertSheet = ({
                   <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
                     {phoneName}
                   </Text>
+                  {variantLabel ? (
+                    <Text style={{ color: theme.colors.inkMuted, fontSize: 12, lineHeight: 18 }}>
+                      Tracking variant: {variantLabel}
+                    </Text>
+                  ) : null}
                 </View>
 
                 {typeof lowestPrice === 'number' ? (
@@ -248,10 +438,11 @@ export const PriceAlertSheet = ({
                       }}
                     >
                       <Text style={{ color: theme.colors.inkMuted, fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4 }}>
-                        Free plan
+                        Free Launch
                       </Text>
                       <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
-                        Up to 3 active alerts, up to 5 alert creations per 24 hours, and a 1 minute cooldown between new alerts.
+                        1 exact trusted-store alert. Alert Pro unlocks 10 active alerts,
+                        Smart Nearby Alerts, and Jiji marketplace leads.
                       </Text>
                     </View>
                   </View>
@@ -289,11 +480,31 @@ export const PriceAlertSheet = ({
                       }}
                     >
                       <Text style={{ color: theme.colors.inkMuted, fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4 }}>
-                        Free plan
+                        {isPro ? 'Alert Pro' : 'Free Launch'}
                       </Text>
                       <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
-                        Up to 3 active alerts, up to 5 alert creations per 24 hours, and a 1 minute cooldown between new alerts.
+                        {isPro
+                          ? '10 active alerts, Smart Nearby matches, and optional Jiji marketplace leads.'
+                          : '1 exact trusted-store alert. Upgrade to Alert Pro for smarter phone-buying alerts.'}
                       </Text>
+                      {!isPro ? (
+                        <AppButton
+                          variant="secondary"
+                          loading={upgradeLoading}
+                          onPress={startUpgrade}
+                        >
+                          Upgrade to Pro
+                        </AppButton>
+                      ) : null}
+                      {pendingReference ? (
+                        <AppButton
+                          variant="ghost"
+                          loading={upgradeLoading}
+                          onPress={refreshProStatus}
+                        >
+                          Refresh Pro status
+                        </AppButton>
+                      ) : null}
                     </View>
 
                     <View style={{ gap: theme.spacing.xs }}>
@@ -325,13 +536,19 @@ export const PriceAlertSheet = ({
                       </Text>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
                         {[
-                          { label: 'Any store', value: '' },
+                          { label: 'Any trusted store', value: '' },
                           { label: 'Jumia', value: 'jumia' },
                           { label: 'Slot', value: 'slot' },
+                          { label: 'Jiji Pro', value: 'jiji', proOnly: true },
                         ].map((option) => {
                           const active = store === option.value
+                          const disabled = option.proOnly && !isPro
                           return (
-                            <Pressable key={option.label} onPress={() => setStore(option.value as '' | 'jumia' | 'slot')}>
+                            <Pressable
+                              key={option.label}
+                              disabled={disabled}
+                              onPress={() => setStore(option.value as '' | StoreType)}
+                            >
                               <Text
                                 style={{
                                   paddingHorizontal: 12,
@@ -340,7 +557,12 @@ export const PriceAlertSheet = ({
                                   borderWidth: 1,
                                   borderColor: active ? theme.colors.accentBrand : theme.colors.stroke,
                                   backgroundColor: active ? theme.colors.accentSubtle : theme.colors.surface,
-                                  color: active ? theme.colors.accentBrand : theme.colors.inkSoft,
+                                  color: disabled
+                                    ? theme.colors.inkMuted
+                                    : active
+                                      ? theme.colors.accentBrand
+                                      : theme.colors.inkSoft,
+                                  opacity: disabled ? 0.6 : 1,
                                   fontSize: 12,
                                   fontWeight: '700',
                                 }}
@@ -351,6 +573,51 @@ export const PriceAlertSheet = ({
                           )
                         })}
                       </View>
+                      <Text style={{ color: theme.colors.inkMuted, fontSize: 12, lineHeight: 18 }}>
+                        Jiji is an Alert Pro marketplace lead, not a trusted Jumia/Slot price.
+                      </Text>
+                    </View>
+
+                    <View
+                      style={{
+                        gap: theme.spacing.sm,
+                        padding: theme.spacing.md,
+                        borderRadius: theme.radii.lg,
+                        borderWidth: 1,
+                        borderColor: theme.colors.stroke,
+                        backgroundColor: theme.colors.surface,
+                      }}
+                    >
+                      <Text style={{ color: theme.colors.inkMuted, fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+                        Alert Pro intelligence
+                      </Text>
+                      <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+                        Smart Nearby Alerts notify you when this phone or a better nearby alternative becomes worth checking.
+                      </Text>
+
+                      <ProToggleCard
+                        enabled={nearbyDealsEnabled}
+                        disabled={!isPro}
+                        title="Smart Nearby Alerts"
+                        description="Better nearby options up to 15% above target, capped at 3 smart notifications per week."
+                        tone="smart"
+                        onPress={() => setNearbyDealsEnabled((value) => !value)}
+                      />
+
+                      <ProToggleCard
+                        enabled={marketplaceAlertsEnabled}
+                        disabled={!isPro}
+                        title="Jiji marketplace leads"
+                        description="Opt into cheaper seller-led opportunities with Decide's risk wording."
+                        tone="marketplace"
+                        onPress={() => setMarketplaceAlertsEnabled((value) => !value)}
+                      />
+
+                      {!isPro ? (
+                        <Text style={{ color: theme.colors.inkMuted, fontSize: 12, lineHeight: 18 }}>
+                          Locked for Free Launch. Upgrade to Pro to enable Smart Nearby and Jiji.
+                        </Text>
+                      ) : null}
                     </View>
                   </View>
                 )}

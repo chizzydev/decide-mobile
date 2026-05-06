@@ -302,8 +302,8 @@ export const AccountScreen = () => {
   const accountOverviewMessage = useMemo(
     () =>
       isGoogleUser
-        ? 'Signed in with Google. Your saved phones, alerts, reviews, and security controls all stay tied to this Decide account.'
-        : 'Signed in with email and password. Your saved phones, alerts, reviews, and security controls all stay tied to this Decide account.',
+        ? 'Signed in with Google. Your Watchlist, My Alerts, and reviews stay with this Decide account.'
+        : 'Signed in with email and password. Your Watchlist, My Alerts, and reviews stay with this Decide account.',
     [isGoogleUser]
   )
 
@@ -506,7 +506,7 @@ export const AccountScreen = () => {
   return (
     <AppScreen
       title="Account"
-      subtitle="Profile, security, and account activity for your Decide account."
+      subtitle="Your profile, reviews, alerts, and signed-in devices."
     >
       {!user ? (
         <EmptyState
@@ -669,19 +669,19 @@ export const AccountScreen = () => {
             )}
           </SurfaceCard>
 
-          <AccountSummaryCard
-            eyebrow="Account links"
-            title="Jump to the account-owned parts of Decide"
-            message="Saved phones and price alerts now live in their own surfaces, but they still belong to this same authenticated Decide account."
-            highlights={['Saved phones', 'Price alerts', 'Session security']}
+            <AccountSummaryCard
+              eyebrow="Account links"
+            title="Your buying tools live here"
+            message="Open the phones you are watching, check alerts, or come back to the parts of Decide tied to your account."
+            highlights={['Watchlist', 'My Alerts', 'Reviews']}
             tone="neutral"
           >
             <View style={{ gap: theme.spacing.sm }}>
               <AppButton fullWidth variant="secondary" onPress={() => router.push('/alerts')}>
-                Open alerts
+                Open My Alerts
               </AppButton>
               <AppButton fullWidth variant="ghost" onPress={() => router.push('/saved')}>
-                Open saved phones
+                Open watchlist
               </AppButton>
             </View>
           </AccountSummaryCard>
@@ -712,9 +712,7 @@ export const AccountScreen = () => {
               </View>
 
               <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
-                The website remains the source of truth for moderation, operations, and audit.
-                Mobile keeps that destination discoverable without pretending it is a separate
-                native admin app.
+                Admin tools stay on the website so catalog cleanup, reviews, alerts, and sync work all happen in one trusted place.
               </Text>
 
               <View style={{ gap: theme.spacing.xs }}>
@@ -754,8 +752,8 @@ export const AccountScreen = () => {
                 {adminDashboardUrl
                   ? adminDashboardUrl.source === 'configured'
                     ? 'This opens the real Decide admin dashboard in your browser.'
-                    : 'This development build opens the local web admin at http://127.0.0.1:3000/admin. For phone testing, keep the web app running and use adb reverse tcp:3000 tcp:3000.'
-                  : 'This build does not have a reachable web admin URL yet. Add EXPO_PUBLIC_WEB_APP_URL to open the real dashboard from mobile.'}
+                    : 'This development build opens your local web admin in the browser.'
+                  : 'Admin dashboard is not connected in this mobile build yet.'}
               </Text>
 
               <AppButton
@@ -778,10 +776,10 @@ export const AccountScreen = () => {
 
           <SurfaceCard style={{ gap: theme.spacing.md }}>
             <Text style={{ color: theme.colors.ink, fontSize: 15, fontWeight: '800' }}>
-              Session security
+              Signed-in devices
             </Text>
             <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
-              Review where your Decide account is still signed in and revoke any other device session you no longer trust.
+              See where your Decide account is still signed in, and remove any device you no longer use.
             </Text>
 
             {sessionsQuery.isLoading ? (
@@ -804,7 +802,7 @@ export const AccountScreen = () => {
               <ErrorState
                 align="start"
                 title="No active sessions found"
-                message="If this device signed in before the latest security upgrade, sign out and sign in again to refresh session tracking."
+                message="Sign out and sign in again if this device does not appear here."
               />
             ) : (
               <View style={{ gap: theme.spacing.sm }}>
@@ -818,7 +816,7 @@ export const AccountScreen = () => {
                   <ErrorState
                     align="start"
                     title="Current device not identified yet"
-                    message="This usually means this session was created before the latest security upgrade. Signing in again will attach full session controls to this device."
+                    message="Signing in again will refresh this device record."
                   />
                 )}
 
@@ -891,7 +889,7 @@ export const AccountScreen = () => {
               Danger zone
             </Text>
             <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
-              Deleting your account removes your Decide profile, saved phones, alerts, and reviews. This cannot be undone.
+              Deleting your account removes your Decide profile, watchlist, alerts, and reviews. This cannot be undone.
             </Text>
 
             <Field

@@ -145,22 +145,20 @@ const Section = ({
 )
 
 const buildIphoneTerms = (isEsimEra: boolean): TermRowData[] => [
-  { term: 'Brand new non-active', verdict: 'Safe - best option', tone: 'safe' },
-  { term: 'Brand new active', verdict: 'Safe - slightly lower resale value', tone: 'safe' },
-  { term: 'UK used', verdict: 'Risky - verify thoroughly', tone: 'caution' },
-  { term: 'US used', verdict: 'Risky - check eSIM situation first', tone: 'caution' },
+  { term: 'Brand new, not activated', verdict: 'Best case, but verify serial and activation yourself', tone: 'safe' },
+  { term: 'Brand new, activated', verdict: 'Can be fine, but warranty clock may already be running', tone: 'caution' },
+  { term: 'UK used / US used', verdict: 'Condition matters more than the country label', tone: 'caution' },
   {
-    term: 'LL/A (US variant)',
-    verdict: isEsimEra ? 'eSIM only - physical SIM means conversion' : 'Check eSIM situation first',
+    term: 'LL/A or US model',
+    verdict: isEsimEra ? 'US iPhone 14+ is eSIM-only; SIM tray is a red flag' : 'Check lock status and SIM behavior',
     tone: isEsimEra ? 'danger' : 'caution',
   },
-  { term: 'HK/A (Hong Kong)', verdict: 'Dual physical SIM - generally safe', tone: 'safe' },
-  { term: 'CH/A (China)', verdict: 'Cheaper, but lower resale and no eSIM', tone: 'caution' },
-  { term: 'ZA/A (South Africa)', verdict: 'Dual SIM and good for Nigeria', tone: 'safe' },
-  { term: 'TRA/A (Middle East)', verdict: 'Check carrier lock first', tone: 'caution' },
-  { term: 'Refurbished', verdict: 'Not always bad, but must be disclosed clearly', tone: 'caution' },
-  { term: 'Converted', verdict: 'Walk away', tone: 'danger' },
-  { term: 'Locked', verdict: 'Walk away unless carrier status is proven', tone: 'danger' },
+  { term: 'ZP/A or Hong Kong stock', verdict: 'Often dual physical SIM; still verify IMEI and condition', tone: 'safe' },
+  { term: 'CH/A or China stock', verdict: 'Usually dual SIM and no eSIM; resale can be lower', tone: 'caution' },
+  { term: 'ZA/A or Africa stock', verdict: 'Usually easier for Nigerian SIM use', tone: 'safe' },
+  { term: 'Refurbished', verdict: 'Only acceptable if the seller says exactly what changed', tone: 'caution' },
+  { term: 'Converted / panel changed / Face ID not working', verdict: 'Walk away unless you truly know what you are buying', tone: 'danger' },
+  { term: 'Locked / bypassed / owner will remove iCloud later', verdict: 'Do not pay', tone: 'danger' },
 ]
 
 const buildIphoneChecks = (
@@ -169,28 +167,32 @@ const buildIphoneChecks = (
   const items: CheckItemData[] = [
     {
       step: 1,
-      text: 'Dial *#06#, write down the IMEI, and match it to the box and SIM tray sticker.',
+      text: 'Open Settings > General > About. Match model number, serial, IMEI, storage, and SIM status with what the seller advertised.',
     },
     {
       step: 2,
-      text: 'Check the serial on Apple coverage lookup to verify activation date and warranty status.',
+      text: "Check Apple's coverage lookup with the serial number. Treat older 'brand new' claims as old stock unless activation and warranty details make sense.",
     },
     {
       step: 3,
-      text: 'Open Settings > General > About and confirm the model code matches the market variant you expect.',
+      text: 'Check Battery Health. Below 80% is not automatic rejection, but the price should clearly reflect a battery replacement soon.',
+    },
+    {
+      step: 4,
+      text: 'Test Face ID, True Tone, cameras, flash, speakers, microphone, earpiece, charging port, Wi-Fi, Bluetooth, hotspot, and both volume buttons.',
     },
   ]
 
   if (isMagSafeEra) {
     items.push({
-      step: 4,
-      text: 'Test MagSafe with a magnet. Weak or missing hold can mean the battery or back glass has been tampered with.',
+      text: 'Test MagSafe with a real MagSafe charger or accessory. Weak alignment can point to back-glass or internal repair issues.',
+      warning: true,
     })
   }
 
   items.push({
-    step: isMagSafeEra ? 5 : 4,
-    text: "Have the seller factory reset the phone and reach the Hello screen in front of you. If it asks for another Apple ID, don't buy it.",
+    step: 5,
+    text: 'Ask for a full erase in front of you and reach the Hello screen. If Activation Lock appears, do not buy.',
   })
 
   return items
@@ -199,29 +201,29 @@ const buildIphoneChecks = (
 const buildSamsungChecks = (phoneName?: string): CheckItemData[] => {
   const nameUpper = phoneName?.toUpperCase() ?? ''
   const oldSMessage = /S(10|20|21|22)\b/.test(nameUpper)
-    ? `${phoneName ?? 'This S-series model'} is no longer in production, so any seller claiming brand new stock is not being honest.`
+    ? `${phoneName ?? 'This S-series model'} should be treated as used or old stock. Be suspicious of a casual 'brand new' claim unless warranty and activation proof are clean.`
     : null
 
   const checks: CheckItemData[] = [
     {
       step: 1,
-      text: 'Dial *#0*# to open Samsung diagnostics. If nothing happens, treat the device as suspicious.',
+      text: 'Run Samsung Members diagnostics for screen, touch, camera, speaker, microphone, sensors, charging, and battery.',
     },
     {
       step: 2,
-      text: 'Check Knox Warranty Void in Software Information. If it shows 1, the bootloader has been tampered with.',
+      text: 'Dial *#0#* if available. Some carrier or region builds may block it, so use Samsung Members as the backup check.',
     },
     {
       step: 3,
-      text: "Open Samsung Members and confirm the app recognizes the phone as genuine Samsung hardware.",
+      text: 'Check Settings > About phone > Software information. Knox Warranty Void 0x1 means the security fuse has been tripped.',
     },
     {
       step: 4,
-      text: 'Match the IMEI to the box and verify it on an IMEI checker before paying.',
+      text: 'Inspect the display on white, grey, and black screens for green lines, burn-in, dead pixels, and touch dead zones.',
     },
     {
       step: 5,
-      text: 'If the IMEI history shows Knox Guard or remote lock risk, walk away.',
+      text: 'Check IMEI, region, and network behavior with your SIM. Do not rely on the box alone.',
       warning: true,
     },
   ]
@@ -246,45 +248,48 @@ const buildAndroidChecks = (brandName: string): { beforePay: CheckItemData[]; br
     },
     {
       step: 2,
-      text: 'Verify the IMEI online to confirm the phone is not reported stolen and the market variant is real.',
+      text: "Factory reset protection matters. After reset, the phone must not ask for the previous owner's Google account.",
     },
     {
       step: 3,
-      text: 'Ask the seller to boot the phone from fully powered off in front of you.',
+      text: 'Insert your SIM and test calls, data, hotspot, network mode, and both SIM slots where available.',
     },
     {
       step: 4,
-      text: 'Test every physical control and port before paying.',
+      text: 'Test screen brightness, touch, fingerprint, face unlock, cameras, flash, speaker, microphone, earpiece, vibration, and buttons.',
     },
     {
       step: 5,
-      text: 'If the price is far below every similar listing, assume something is wrong until proven otherwise.',
+      text: 'Plug it in and confirm fast charging starts. Check the port for looseness, heat, and cable sensitivity.',
+    },
+    {
+      step: 6,
+      text: 'A very large discount is not free money. Ask what you are accepting: weak battery, repaired screen, network issue, or no after-sale support.',
       warning: true,
     },
   ]
 
   const brandNotes: CheckItemData[] = []
 
-  if (brand === 'tecno') {
+  if (brand === 'tecno' || brand === 'infinix' || brand === 'itel') {
     brandNotes.push({
-      text: 'Tecno has broad service coverage in Nigeria, and Camon/Spark lines are usually safer than imported flagship stock.',
+      text: `${brandName} usually has better local repair reach through the Transsion/Carlcare ecosystem.`,
+    }, {
+      text: 'Check charging speed, speaker loudness, touch response, camera focus, and battery drain. These matter more than benchmark talk in this price range.',
     })
   }
 
-  if (brand === 'infinix') {
-    brandNotes.push({
-      text: 'Infinix shares Transsion support with Tecno, but Zero and GT models are more likely to be gray-market imports.',
-    })
-  }
-
-  if (brand === 'xiaomi' || brand === 'redmi') {
+  if (brand === 'xiaomi' || brand === 'redmi' || brand === 'poco') {
     brandNotes.push(
       {
-        text: 'All Xiaomi and Redmi stock is effectively gray market in Nigeria, so factor service and parts access into the purchase.',
+        text: 'Confirm Global ROM or the exact region ROM. China ROM can affect Google services, notifications, and resale.',
         warning: true,
       },
       {
-        text: 'Confirm whether the device is on a global ROM or a China ROM before paying.',
+        text: 'Check Play Protect certification in the Play Store settings. If it is not certified, ask why before paying.',
+      },
+      {
+        text: 'Check bootloader status in developer settings if available. An unlocked bootloader can mean custom software history.',
       }
     )
   }
@@ -296,7 +301,7 @@ const buildAndroidChecks = (brandName: string): { beforePay: CheckItemData[]; br
         warning: true,
       },
       {
-        text: 'Prefer OxygenOS global builds and verify the software version in Settings.',
+        text: 'Confirm OxygenOS/global software, SIM behavior, fast charging, fingerprint, camera focus, and screen condition.',
       }
     )
   }
@@ -308,7 +313,19 @@ const buildAndroidChecks = (brandName: string): { beforePay: CheckItemData[]; br
         warning: true,
       },
       {
-        text: 'Verify the hardware variant carefully because some newer US Pixel models shift heavily toward eSIM.',
+        text: 'Test your SIM, mobile data, hotspot, calls, and 4G/5G behavior before paying. Do not assume every imported unit behaves the same.',
+      }
+    )
+  }
+
+  if (brand === 'oppo' || brand === 'vivo' || brand === 'realme') {
+    brandNotes.push(
+      {
+        text: `For ${brandName}, confirm warranty path with the seller because after-sales support varies by model and source.`,
+      },
+      {
+        text: 'If the price is close to a newer Samsung, Redmi, Tecno, or Infinix with easier parts, compare repair risk before paying.',
+        warning: true,
       }
     )
   }
@@ -327,7 +344,7 @@ export const MustCheckPanel = ({ osType, brandName, phoneName }: MustCheckPanelP
       const modelNumber = phoneName ? parseInt(phoneName.replace(/\D+/g, '').slice(0, 2), 10) : 0
       const isMagSafeEra = modelNumber >= 12
       const isEsimEra = modelNumber >= 14
-      const isBrandNewEra = modelNumber >= 16
+      const isOlderIphone = modelNumber > 0 && modelNumber <= 13
 
       return (
         <View style={{ gap: theme.spacing.md }}>
@@ -347,39 +364,33 @@ export const MustCheckPanel = ({ osType, brandName, phoneName }: MustCheckPanelP
             </View>
           </Section>
 
-          {(isEsimEra || isMagSafeEra || isBrandNewEra) ? (
-            <Section title="Red flags for this model">
+          {(isEsimEra || isMagSafeEra || isOlderIphone) ? (
+            <Section title="Model-specific checks">
               {isEsimEra ? (
                 <ChecklistItem
                   warning
-                  text='US iPhone 14 and newer models should not have a physical SIM tray. If a LL/A unit does, it has likely been converted.'
+                  text='For US iPhone 14 and newer models, there should be no physical SIM tray. A tray on an LL/A unit usually means the body was modified.'
                 />
               ) : null}
-              {isMagSafeEra ? (
+              {isOlderIphone ? (
                 <ChecklistItem
                   warning
-                  text='Test MagSafe before paying. If magnetic hold feels wrong, the back glass or battery may have been tampered with.'
-                />
-              ) : null}
-              {isBrandNewEra ? (
-                <ChecklistItem
-                  warning
-                  text='Brand-new stock is only realistic for the newest iPhone cycle. Treat older “brand new” claims with suspicion.'
+                  text='For iPhone 11, 12, or 13, condition is the deal. A clean unit is fine; a cheap one with weak battery, broken Face ID, or display history is not a bargain.'
                 />
               ) : null}
             </Section>
           ) : null}
 
-          <Section title="5 steps before paying">
+          <Section title="Before you pay">
             {buildIphoneChecks(isMagSafeEra).map((item) => (
               <ChecklistItem key={`${item.step ?? 'x'}-${item.text.slice(0, 18)}`} {...item} />
             ))}
           </Section>
 
-          <Section title="Power tools">
-            <ChecklistItem text='Apple coverage lookup is the best way to confirm warranty and activation status.' />
-            <ChecklistItem text='IMEI lookup tools help you flag stolen or suspicious stock before paying.' />
-            <ChecklistItem text='3uTools on Windows can expose replaced parts when you are doing a serious used-phone check.' />
+          <Section title="Useful tools">
+            <ChecklistItem text='Apple Coverage is the official warranty and activation check.' />
+            <ChecklistItem text='3uTools can reveal battery cycles and some replaced parts, but use it as a helpful signal, not the only proof.' />
+            <ChecklistItem text='IMEI/history sites can help, but they are third-party tools. Still insist on physical checks before paying.' />
           </Section>
         </View>
       )
@@ -428,8 +439,8 @@ export const MustCheckPanel = ({ osType, brandName, phoneName }: MustCheckPanelP
       style={{
         borderRadius: theme.radii.xl,
         borderWidth: 1,
-        borderColor: '#99F6E4',
-        backgroundColor: theme.colors.accentSubtle,
+        borderColor: '#CCFBF1',
+        backgroundColor: theme.colors.surface,
         overflow: 'hidden',
       }}
     >
@@ -443,27 +454,39 @@ export const MustCheckPanel = ({ osType, brandName, phoneName }: MustCheckPanelP
           justifyContent: 'space-between',
           gap: theme.spacing.sm,
           paddingHorizontal: theme.spacing.md,
-          paddingVertical: theme.spacing.sm,
-          backgroundColor: pressed ? '#CCFBF1' : theme.colors.accentSubtle,
+          paddingVertical: theme.spacing.md,
+          backgroundColor: pressed ? theme.colors.accentSubtle : theme.colors.surface,
         })}
       >
-        <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+          <View
+            style={{
+              width: 24,
+              height: 24,
+              borderRadius: theme.radii.pill,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: theme.colors.warningSubtle,
+            }}
+          >
+            <Text style={{ color: theme.colors.warning, fontSize: 15, fontWeight: '900' }}>
+              !
+            </Text>
+          </View>
           <Text
             style={{
-              color: theme.colors.accentBrand,
-              fontSize: 12,
-              fontWeight: '800',
-              letterSpacing: 0.4,
+              flex: 1,
+              color: theme.colors.ink,
+              fontSize: 13,
+              fontWeight: '900',
+              letterSpacing: 0.7,
               textTransform: 'uppercase',
             }}
           >
-            Must check before you buy
-          </Text>
-          <Text style={{ color: theme.colors.inkSoft, fontSize: 12, lineHeight: 18 }}>
-            Static buyer-intelligence guidance derived from the Decide web app.
+            Must Check Before You Buy
           </Text>
         </View>
-        <Text style={{ color: theme.colors.accentBrand, fontSize: 18, fontWeight: '700' }}>
+        <Text style={{ color: theme.colors.inkSoft, fontSize: 20, fontWeight: '800' }}>
           {open ? '-' : '+'}
         </Text>
       </Pressable>
@@ -476,7 +499,7 @@ export const MustCheckPanel = ({ osType, brandName, phoneName }: MustCheckPanelP
             paddingBottom: theme.spacing.md,
             paddingTop: theme.spacing.xs,
             borderTopWidth: 1,
-            borderTopColor: '#99F6E4',
+            borderTopColor: theme.colors.stroke,
           }}
         >
           {content}

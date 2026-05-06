@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Pressable, Text, View, useWindowDimensions } from 'react-native'
 
 import { getPhones } from '@/api/phones'
+import { getBrands } from '@/api/brands'
 import { EmptyState, ErrorState, LoadingState } from '@/components/feedback/FeedbackStates'
 import { CatalogParityPhoneCard } from '@/components/phone/CatalogParityPhoneCard'
 import { AppScreen } from '@/components/screen/AppScreen'
@@ -13,6 +14,8 @@ import { SearchField } from '@/components/ui/SearchField'
 import { SurfaceCard } from '@/components/ui/SurfaceCard'
 import { theme } from '@/constants/theme'
 import { ANDROID_BRANDS, BUDGET_TIERS } from '@/constants/assistant'
+
+const CATALOG_PAGE_SIZE = 30
 
 const FilterLabel = ({ children }: { children: string }) => (
   <Text
@@ -113,22 +116,41 @@ export const PhonesContent = () => {
     }
   }, [requestedBrand, requestedOsType, requestedSearch])
 
-  const phonesQuery = useQuery({
+  const phonesQuery = useInfiniteQuery({
     queryKey: ['browse-phones', query, osType, brandSlug, maxPrice],
-    queryFn: () =>
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
       getPhones({
-        limit: 24,
-        offset: 0,
+        limit: CATALOG_PAGE_SIZE,
+        offset: pageParam,
         search: query.trim() || undefined,
         os_type: osType,
         brand_slug: osType === 'ios' ? undefined : brandSlug,
         max_price: maxPrice,
       }),
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.length === CATALOG_PAGE_SIZE ? allPages.length * CATALOG_PAGE_SIZE : undefined,
   })
+  const androidBrandsQuery = useQuery({
+    queryKey: ['browse-android-brands'],
+    queryFn: () => getBrands('android'),
+    staleTime: 5 * 60 * 1000,
+  })
+  const androidBrands = useMemo(() => {
+    const catalogBrands =
+      androidBrandsQuery.data
+        ?.filter((brand) => brand.is_active)
+        .map((brand) => ({ slug: brand.slug, label: brand.name }))
+        .sort((brandA, brandB) => brandA.label.localeCompare(brandB.label)) ?? []
+
+    return catalogBrands.length > 0 ? catalogBrands : ANDROID_BRANDS
+  }, [androidBrandsQuery.data])
+
+  const phones = useMemo(() => phonesQuery.data?.pages.flat() ?? [], [phonesQuery.data])
 
   const countText =
-    phonesQuery.data && phonesQuery.data.length > 0
-      ? `${phonesQuery.data.length} phone${phonesQuery.data.length === 1 ? '' : 's'} available in Nigeria`
+    phones.length > 0
+      ? `${phones.length} phone${phones.length === 1 ? '' : 's'} loaded in Nigeria`
       : 'All phones available in Nigeria'
 
   return (
@@ -181,7 +203,7 @@ export const PhonesContent = () => {
             <FilterLabel>Brand</FilterLabel>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
               <ChoiceChip label="All brands" active={!brandSlug} onPress={() => setBrandSlug(undefined)} />
-              {ANDROID_BRANDS.map((brand) => (
+              {androidBrands.map((brand) => (
                 <ChoiceChip
                   key={brand.slug}
                   label={brand.label}
@@ -251,11 +273,29 @@ export const PhonesContent = () => {
             },
           ]}
         />
-      ) : phonesQuery.data && phonesQuery.data.length > 0 ? (
+      ) : phones.length > 0 ? (
         <View style={{ gap: theme.spacing.md }}>
-          {phonesQuery.data.map((phone) => (
+          {phones.map((phone) => (
             <CatalogParityPhoneCard key={phone.id} phone={phone} />
           ))}
+          {phonesQuery.hasNextPage ? (
+            <SurfaceCard style={{ gap: theme.spacing.sm, backgroundColor: theme.colors.surfaceHigh }}>
+              <Text style={{ color: theme.colors.ink, fontSize: 15, fontWeight: '800' }}>
+                More phones match these filters
+              </Text>
+              <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+                Loading the catalog in pages keeps Browse smooth while still letting you work through every phone.
+              </Text>
+              <AppButton
+                fullWidth
+                variant="secondary"
+                loading={phonesQuery.isFetchingNextPage}
+                onPress={() => void phonesQuery.fetchNextPage()}
+              >
+                Load more phones
+              </AppButton>
+            </SurfaceCard>
+          ) : null}
           <BrowseHelperCard
             stackBrowseActions={stackBrowseActions}
             onOpenAssistant={() => router.push('/assistant')}

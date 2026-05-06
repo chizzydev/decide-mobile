@@ -1,9 +1,9 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Linking, Pressable, Text, View, useWindowDimensions } from 'react-native'
 
-import { getPhoneBySlug, getPhones } from '@/api/phones'
+import { getPhoneBySlug, getPhoneMarketplaceOffers, getPhones } from '@/api/phones'
 import { EmptyState, ErrorState, LoadingState } from '@/components/feedback/FeedbackStates'
 import { MustCheckPanel } from '@/components/phone/MustCheckPanel'
 import { PhoneSpecSheet } from '@/components/phone/PhoneSpecSheet'
@@ -18,8 +18,9 @@ import { theme } from '@/constants/theme'
 import { useCompareStore } from '@/features/compare/state/compare-store'
 import { PriceAlertSheet } from '@/features/phones/components/PriceAlertSheet'
 import { PhoneReviewsParitySection } from '@/features/phones/components/PhoneReviewsParitySection'
-import { ComparePhone, PhoneSummary } from '@/types/domain'
+import { ComparePhone, MarketplaceOffer, PhoneSummary } from '@/types/domain'
 import { formatCompactNaira, formatFullNaira } from '@/utils/formatNaira'
+import { getPriceFreshness } from '@/utils/priceFreshness'
 
 const Divider = () => (
   <View
@@ -29,6 +30,21 @@ const Divider = () => (
     }}
   />
 )
+
+const formatCheckedAt = (value: string) => {
+  const date = new Date(value)
+  const diffMs = Date.now() - date.getTime()
+  const diffMinutes = Math.max(0, Math.floor(diffMs / 60_000))
+
+  if (diffMinutes < 1) return 'Updated just now'
+  if (diffMinutes < 60) return `Updated ${diffMinutes} minute${diffMinutes === 1 ? '' : 's'} ago`
+
+  const diffHours = Math.floor(diffMinutes / 60)
+  if (diffHours < 24) return `Updated ${diffHours} hour${diffHours === 1 ? '' : 's'} ago`
+
+  const diffDays = Math.floor(diffHours / 24)
+  return `Updated ${diffDays} day${diffDays === 1 ? '' : 's'} ago`
+}
 
 const PriceCard = ({
   store,
@@ -42,8 +58,16 @@ const PriceCard = ({
   inStock: boolean
   url: string | null
   scrapedAt: string
-}) => (
-  <SurfaceCard style={{ gap: theme.spacing.xs }}>
+}) => {
+  const freshness = getPriceFreshness(scrapedAt)
+  return (
+  <SurfaceCard
+    style={{
+      gap: theme.spacing.sm,
+      borderColor: freshness.tone === 'fresh' ? '#B2F5EA' : theme.colors.stroke,
+      backgroundColor: freshness.tone === 'fresh' ? theme.colors.accentSubtle : theme.colors.surface,
+    }}
+  >
     <View
       style={{
         flexDirection: 'row',
@@ -53,22 +77,28 @@ const PriceCard = ({
       }}
     >
       <Text style={{ color: theme.colors.ink, fontSize: 14, fontWeight: '800' }}>
-        {store.toUpperCase()}
+        {store}
       </Text>
-      <Text style={{ color: theme.colors.inkMuted, fontSize: 11, fontWeight: '700' }}>
-        Checked{' '}
-        {new Date(scrapedAt).toLocaleDateString('en-NG', {
-          day: 'numeric',
-          month: 'short',
-        })}
-      </Text>
+      <InlinePill label={freshness.label} tone={freshness.tone === 'fresh' ? 'accent' : 'muted'} />
     </View>
-    <Text style={{ color: theme.colors.ink, fontSize: 17, fontWeight: '800' }}>
-      {formatFullNaira(price)}
-    </Text>
-    <Text style={{ color: inStock ? theme.colors.success : theme.colors.warning, fontSize: 12, fontWeight: '700' }}>
-      {inStock ? 'In stock' : 'Out of stock'}
-    </Text>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: theme.spacing.sm,
+      }}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: theme.colors.ink, fontSize: 18, fontWeight: '900' }}>
+          {formatFullNaira(price)}
+        </Text>
+        <Text style={{ color: theme.colors.inkSoft, fontSize: 12 }}>
+          {formatCheckedAt(scrapedAt)}
+        </Text>
+      </View>
+      <InlinePill label={inStock ? 'In stock' : 'Out of stock'} tone={inStock ? 'accent' : 'muted'} />
+    </View>
     {url ? (
       <Pressable onPress={() => void Linking.openURL(url)}>
         <Text style={{ color: theme.colors.accentBrand, fontSize: 12, fontWeight: '700' }}>
@@ -77,12 +107,214 @@ const PriceCard = ({
       </Pressable>
     ) : null}
   </SurfaceCard>
-)
+  )
+}
+
+const formatMarketplaceConfidence = (score: number | null | undefined) => {
+  if (typeof score !== 'number') return null
+  const percent = score > 1 ? score : score * 100
+  return `${Math.max(0, Math.min(100, Math.round(percent)))}% match`
+}
+
+const marketplaceQualityLabel: Record<string, string> = {
+  strong_lead: 'Strong lead',
+  fair_lead: 'Fair lead',
+  context_only: 'Context only',
+  risky: 'High risk',
+}
+
+const getMarketplaceRiskTone = (risk?: string) => {
+  if (risk === 'low') return theme.colors.success
+  if (risk === 'high') return theme.colors.error
+  return theme.colors.warning
+}
+
+const getMarketplaceSafeSteps = (steps?: string[] | null) =>
+  Array.isArray(steps) && steps.length > 0
+    ? steps
+    : [
+        'Inspect the exact phone before paying.',
+        'Confirm IMEI, SIM status, screen, charging, cameras, and biometrics.',
+        'Use a trusted person near the seller if you cannot inspect it yourself.',
+        'Meet in a safe public place and keep evidence of the transaction.',
+      ]
+
+const MarketplaceOffersCard = ({ offers }: { offers: MarketplaceOffer[] }) => {
+  const visibleOffers = offers.slice(0, 3)
+
+  if (visibleOffers.length === 0) return null
+
+  return (
+    <SurfaceCard
+      style={{
+        gap: theme.spacing.md,
+        borderColor: '#FDE68A',
+        backgroundColor: '#FFFBEB',
+      }}
+    >
+      <View style={{ gap: 4 }}>
+        <Text
+          style={{
+            color: '#B45309',
+            fontSize: 12,
+            fontWeight: '900',
+            letterSpacing: 1.6,
+            textTransform: 'uppercase',
+          }}
+        >
+          Marketplace signals
+        </Text>
+        <Text style={{ color: theme.colors.ink, fontSize: 18, fontWeight: '900' }}>
+          Jiji used-market context
+        </Text>
+        <Text style={{ color: '#92400E', fontSize: 13, lineHeight: 20 }}>
+          These are not trusted current retail prices. Use them only to understand the
+          street/used-market range, then inspect the device and seller carefully before paying.
+        </Text>
+      </View>
+
+      <View style={{ gap: theme.spacing.sm }}>
+        {visibleOffers.map((offer) => {
+          const confidenceLabel = formatMarketplaceConfidence(offer.confidence_score)
+          const riskLevel = offer.risk_level ?? 'medium'
+          const dealQuality = offer.deal_quality ?? 'context_only'
+          const reasonLabels =
+            Array.isArray(offer.reason_labels) && offer.reason_labels.length > 0
+              ? offer.reason_labels
+              : []
+          const locationLabel =
+            [offer.location, offer.condition_label].filter(Boolean).join(' - ') ||
+            'Marketplace listing'
+
+          return (
+            <SurfaceCard
+              key={offer.id}
+              style={{
+                gap: theme.spacing.sm,
+                borderColor: '#FDE68A',
+                backgroundColor: 'rgba(255, 255, 255, 0.78)',
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  gap: theme.spacing.sm,
+                }}
+              >
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{ color: theme.colors.ink, fontSize: 15, fontWeight: '900' }}
+                  >
+                    {offer.listing_title}
+                  </Text>
+                  <Text style={{ color: '#92400E', fontSize: 19, fontWeight: '900' }}>
+                    {formatFullNaira(offer.price_ngn)}
+                  </Text>
+                  <Text style={{ color: theme.colors.inkMuted, fontSize: 12, lineHeight: 18 }}>
+                    {locationLabel}
+                  </Text>
+                  <Text style={{ color: '#92400E', fontSize: 12, lineHeight: 18 }}>
+                    {offer.buyer_note ??
+                      'Use this as street-price context only. Inspect the phone and seller before paying.'}
+                  </Text>
+                </View>
+
+                <View style={{ alignItems: 'flex-end', gap: theme.spacing.sm }}>
+                  <Text
+                    style={{
+                      color: getMarketplaceRiskTone(riskLevel),
+                      fontSize: 11,
+                      fontWeight: '900',
+                      letterSpacing: 0.8,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {riskLevel} risk
+                  </Text>
+                  <InlinePill
+                    label={marketplaceQualityLabel[dealQuality] ?? 'Context only'}
+                    tone="muted"
+                  />
+                  {confidenceLabel ? (
+                    <View
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: theme.radii.pill,
+                        backgroundColor: '#FEF3C7',
+                      }}
+                    >
+                      <Text style={{ color: '#92400E', fontSize: 12, fontWeight: '900' }}>
+                        {confidenceLabel}
+                      </Text>
+                    </View>
+                  ) : null}
+                  <Pressable onPress={() => void Linking.openURL(offer.url)}>
+                    <Text
+                      style={{
+                        color: theme.colors.accentBrand,
+                        fontSize: 12,
+                        fontWeight: '900',
+                      }}
+                    >
+                      Open listing
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {reasonLabels.length > 0 ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
+                  {reasonLabels.slice(0, 3).map((reason) => (
+                    <InlinePill key={reason} label={reason} tone="muted" />
+                  ))}
+                </View>
+              ) : null}
+            </SurfaceCard>
+          )
+        })}
+      </View>
+
+      <SurfaceCard style={{ gap: theme.spacing.xs, borderColor: '#FDE68A', backgroundColor: '#FFFFFFAA' }}>
+        <Text
+          style={{
+            color: '#B45309',
+            fontSize: 11,
+            fontWeight: '900',
+            letterSpacing: 1,
+            textTransform: 'uppercase',
+          }}
+        >
+          Safe buying steps
+        </Text>
+        {getMarketplaceSafeSteps(visibleOffers[0]?.safe_buying_steps)
+          .slice(0, 4)
+          .map((step) => (
+            <Text key={step} style={{ color: '#92400E', fontSize: 12, lineHeight: 18 }}>
+              - {step}
+            </Text>
+          ))}
+      </SurfaceCard>
+    </SurfaceCard>
+  )
+}
 
 const getLowestPrice = (
   prices: Array<{ price_ngn: number; in_stock?: boolean }>
 ): number | null => {
   const validPrices = prices.filter((price) => price.price_ngn > 0)
+  return validPrices.length > 0
+    ? Math.min(...validPrices.map((price) => price.price_ngn))
+    : null
+}
+
+const getLowestInStockPrice = (
+  prices: Array<{ price_ngn: number; in_stock?: boolean }>
+): number | null => {
+  const validPrices = prices.filter((price) => price.in_stock && price.price_ngn > 0)
   return validPrices.length > 0
     ? Math.min(...validPrices.map((price) => price.price_ngn))
     : null
@@ -103,6 +335,14 @@ const mapPhoneToComparePhone = (phone: {
   brand_name: phone.brand_name,
   os_type: phone.os_type,
 })
+
+const pushSlugRoute = (
+  router: ReturnType<typeof useRouter>,
+  pathname: string,
+  slug: string
+) => {
+  router.push({ pathname, params: { slug } } as never)
+}
 
 const NearbyPhoneRow = ({
   phone,
@@ -179,6 +419,54 @@ const NearbyPhoneRow = ({
   </SurfaceCard>
 )
 
+const DetailActionCard = ({
+  eyebrow,
+  title,
+  description,
+  actionLabel,
+  onPress,
+}: {
+  eyebrow: string
+  title: string
+  description: string
+  actionLabel: string
+  onPress: () => void
+}) => (
+  <Pressable onPress={onPress}>
+    {({ pressed }) => (
+      <SurfaceCard
+        style={{
+          gap: theme.spacing.xs,
+          opacity: pressed ? 0.96 : 1,
+          borderColor: pressed ? theme.colors.accentBrand : theme.colors.stroke,
+          backgroundColor: pressed ? theme.colors.accentSubtle : theme.colors.surface,
+        }}
+      >
+        <Text
+          style={{
+            color: theme.colors.inkMuted,
+            fontSize: 11,
+            fontWeight: '800',
+            letterSpacing: 0.4,
+            textTransform: 'uppercase',
+          }}
+        >
+          {eyebrow}
+        </Text>
+        <Text style={{ color: theme.colors.ink, fontSize: 15, fontWeight: '800' }}>
+          {title}
+        </Text>
+        <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+          {description}
+        </Text>
+        <Text style={{ color: theme.colors.accentBrand, fontSize: 12, fontWeight: '800' }}>
+          {actionLabel}
+        </Text>
+      </SurfaceCard>
+    )}
+  </Pressable>
+)
+
 export const PhoneDetailParityContent = () => {
   const router = useRouter()
   const { width } = useWindowDimensions()
@@ -190,6 +478,7 @@ export const PhoneDetailParityContent = () => {
   const getFilledSlots = useCompareStore((state) => state.getFilledSlots)
   const stackDetailActions = width < 390
   const compactHeroTitle = width < 390
+  const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null)
 
   const phoneQuery = useQuery({
     queryKey: ['phone-detail', slug],
@@ -197,15 +486,49 @@ export const PhoneDetailParityContent = () => {
     enabled: Boolean(slug),
   })
 
+  const marketplaceQuery = useQuery({
+    queryKey: ['phone-marketplace-offers', slug],
+    queryFn: () => getPhoneMarketplaceOffers(slug!),
+    enabled: Boolean(slug),
+    staleTime: 5 * 60 * 1000,
+  })
+
+  const trackedVariants = useMemo(
+    () => (phoneQuery.data?.variants ?? []).filter((variant) => variant.prices.length > 0),
+    [phoneQuery.data?.variants]
+  )
+  const selectedVariant = useMemo(() => {
+    if (trackedVariants.length === 0) return null
+
+    return (
+      (selectedVariantId
+        ? trackedVariants.find((variant) => variant.id === selectedVariantId)
+        : null) ??
+      trackedVariants.find((variant) => variant.is_default) ??
+      trackedVariants[0] ??
+      null
+    )
+  }, [selectedVariantId, trackedVariants])
+  const selectedPrices = useMemo(
+    () =>
+      selectedVariant?.prices.length
+        ? selectedVariant.prices
+        : phoneQuery.data?.prices ?? [],
+    [phoneQuery.data?.prices, selectedVariant]
+  )
   const lowestInStockPrice = useMemo(() => {
-    const prices = phoneQuery.data?.prices ?? []
-    return prices
-      .filter((price) => price.in_stock && price.price_ngn > 0)
-      .sort((a, b) => a.price_ngn - b.price_ngn)[0]?.price_ngn ?? null
-  }, [phoneQuery.data])
+    return getLowestInStockPrice(selectedPrices)
+  }, [selectedPrices])
+  const lowestAnySelectedPrice = useMemo(() => {
+    return getLowestPrice(selectedPrices)
+  }, [selectedPrices])
+  const otherTrackedVariants = useMemo(() => {
+    if (!selectedVariant) return trackedVariants
+    return trackedVariants.filter((variant) => variant.id !== selectedVariant.id)
+  }, [selectedVariant, trackedVariants])
 
   const phoneData = phoneQuery.data ?? null
-  const referencePrice = lowestInStockPrice ?? getLowestPrice(phoneData?.prices ?? [])
+  const referencePrice = lowestInStockPrice ?? lowestAnySelectedPrice
   const currentPhoneCompare = phoneData ? mapPhoneToComparePhone(phoneData) : null
   const compareSlots = getFilledSlots()
 
@@ -300,6 +623,9 @@ export const PhoneDetailParityContent = () => {
   }
 
   const phone = phoneQuery.data!
+  const marketplaceOffers = marketplaceQuery.data?.offers ?? []
+  const hasTrustedLivePrice = lowestInStockPrice !== null
+  const showMarketplaceContextNotice = !hasTrustedLivePrice && marketplaceOffers.length > 0
   const hasGrayMarketRisk = phone.gray_market_risk !== 'low'
   const compareSlotsFilled = compareSlots.length
   const canToggleCurrentPhone = !isTrayFull || isCurrentPhoneInTray
@@ -386,14 +712,209 @@ export const PhoneDetailParityContent = () => {
             </View>
           ) : null}
 
+          <SurfaceCard
+            style={{
+              gap: theme.spacing.sm,
+              backgroundColor: theme.colors.surfaceHigh,
+              borderColor: '#BFE8E2',
+            }}
+          >
+            <View style={{ gap: 4 }}>
+              <Text
+                style={{
+                  color: theme.colors.accentBrand,
+                  fontSize: 12,
+                  fontWeight: '800',
+                  letterSpacing: 0.4,
+                  textTransform: 'uppercase',
+                }}
+              >
+                Used phone guide
+              </Text>
+              <Text style={{ color: theme.colors.ink, fontSize: 17, fontWeight: '900' }}>
+                Buying this used in Nigeria?
+              </Text>
+              <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+                Open Decide's model-specific used-phone guide for red flags, seller questions, and the checks to run before you pay.
+              </Text>
+            </View>
+            <AppButton
+              fullWidth
+              variant="secondary"
+              onPress={() => pushSlugRoute(router, '/used/[slug]', phone.slug)}
+            >
+              Open used guide
+            </AppButton>
+          </SurfaceCard>
+
+          <MustCheckPanel
+            osType={phone.os_type}
+            brandName={phone.brand_name}
+            phoneName={phone.name}
+          />
+
+          {trackedVariants.length > 0 ? (
+            <SurfaceCard
+              style={{
+                gap: theme.spacing.md,
+                backgroundColor: theme.colors.accentSubtle,
+                borderColor: '#BFE8E2',
+              }}
+            >
+              <View style={{ gap: 4 }}>
+                <Text
+                  style={{
+                    color: theme.colors.accentBrand,
+                    fontSize: 12,
+                    fontWeight: '900',
+                    letterSpacing: 0.7,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  Buying configuration
+                </Text>
+                <Text style={{ color: theme.colors.ink, fontSize: 18, fontWeight: '900' }}>
+                  {selectedVariant?.label ?? 'Tracked phone configuration'}
+                </Text>
+                <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+                  Prices, alerts, and the store list below follow this RAM/storage option so you do not mix variant pricing while deciding.
+                </Text>
+              </View>
+
+              {trackedVariants.length > 1 ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
+                  {trackedVariants.map((variant) => {
+                    const active = selectedVariant?.id === variant.id
+                    const variantBestPrice = getLowestInStockPrice(variant.prices)
+
+                    return (
+                      <Pressable key={variant.id} onPress={() => setSelectedVariantId(variant.id)}>
+                        <View
+                          style={{
+                            gap: 3,
+                            minWidth: 132,
+                            paddingHorizontal: theme.spacing.sm,
+                            paddingVertical: theme.spacing.sm,
+                            borderRadius: theme.radii.lg,
+                            borderWidth: 1,
+                            borderColor: active ? theme.colors.accentBrand : theme.colors.stroke,
+                            backgroundColor: active ? '#FFFFFF' : theme.colors.surfaceHigh,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              color: active ? theme.colors.accentBrand : theme.colors.ink,
+                              fontSize: 13,
+                              fontWeight: '900',
+                            }}
+                          >
+                            {variant.label}
+                          </Text>
+                          <Text style={{ color: theme.colors.inkMuted, fontSize: 11 }}>
+                            {variantBestPrice
+                              ? `Best ${formatCompactNaira(variantBestPrice)}`
+                              : 'Waiting for price'}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    )
+                  })}
+                </View>
+              ) : null}
+            </SurfaceCard>
+          ) : null}
+
           <View style={{ gap: 4 }}>
             <Text style={{ color: theme.colors.ink, fontSize: 22, fontWeight: '800' }}>
-              {formatCompactNaira(lowestInStockPrice ?? phone.prices[0]?.price_ngn ?? null)}
+              {formatCompactNaira(lowestInStockPrice)}
             </Text>
             <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
-              Verified live prices from tracked stores like Jumia and Slot. Listings may still vary by variant, seller, or location.
+              Verified tracked-store prices from trusted sources like Jumia and Slot{selectedVariant ? ` for ${selectedVariant.label}` : ''}. Jiji and other marketplace signals are context only, not trusted retail price truth.
             </Text>
+            {showMarketplaceContextNotice ? (
+              <Text style={{ color: '#B45309', fontSize: 13, lineHeight: 20 }}>
+                No trusted Jumia or Slot price is live yet. Jiji used-market context is available below to help you understand the street range while you keep verifying the phone.
+              </Text>
+            ) : null}
           </View>
+
+          <SurfaceCard
+            style={{
+              gap: theme.spacing.sm,
+              backgroundColor: theme.colors.accentSubtle,
+              borderColor: '#99F6E4',
+            }}
+          >
+            <Text
+              style={{
+                color: theme.colors.accentBrand,
+                fontSize: 12,
+                fontWeight: '800',
+                letterSpacing: 0.4,
+                textTransform: 'uppercase',
+              }}
+            >
+              Decide first
+            </Text>
+            <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+              Use the tracked prices as context, then keep the phone inside Decide long enough to read the verdict or compare path before you leave for a retailer.
+            </Text>
+            <View
+              style={{
+                flexDirection: stackDetailActions ? 'column' : 'row',
+                gap: theme.spacing.sm,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <AppButton
+                  fullWidth
+                  variant="secondary"
+                  onPress={() => pushSlugRoute(router, '/buy-now-or-wait/[slug]', phone.slug)}
+                >
+                  Read buy or wait
+                </AppButton>
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppButton
+                  fullWidth
+                  variant="ghost"
+                  onPress={() => pushSlugRoute(router, '/still-worth-it/[slug]', phone.slug)}
+                >
+                  Still worth it
+                </AppButton>
+              </View>
+            </View>
+            <View
+              style={{
+                flexDirection: stackDetailActions ? 'column' : 'row',
+                gap: theme.spacing.sm,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <AppButton
+                  fullWidth
+                  variant="ghost"
+                  onPress={() => pushSlugRoute(router, '/price-history/[slug]', phone.slug)}
+                >
+                  Price history
+                </AppButton>
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppButton
+                  fullWidth
+                  variant="ghost"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/compare',
+                      params: compareTargetParams,
+                    })
+                  }
+                >
+                  Compare phones
+                </AppButton>
+              </View>
+            </View>
+          </SurfaceCard>
 
           <View style={{ gap: theme.spacing.sm }}>
             <AppButton
@@ -459,9 +980,11 @@ export const PhoneDetailParityContent = () => {
               <PriceAlertSheet
                 phoneId={phone.id}
                 phoneName={phone.name}
+                variantId={selectedVariant?.id ?? null}
+                variantLabel={selectedVariant?.label ?? null}
                 redirectTo={`/phones/${phone.slug}`}
                 lowestPrice={lowestInStockPrice}
-                buttonLabel="Price alert"
+                buttonLabel="Set price alert"
                 buttonVariant="secondary"
               />
             </View>
@@ -542,16 +1065,16 @@ export const PhoneDetailParityContent = () => {
 
       <View style={{ gap: theme.spacing.md }}>
         <Text style={{ color: theme.colors.ink, fontSize: 18, fontWeight: '800' }}>
-          Current prices
+          Tracked current store prices
         </Text>
         <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
-          Live retailer checks, ordered for quick scanning so you can see where the safest active price is sitting right now.
+          Retailer exits open outside Decide. Use these verified Jumia and Slot prices as current buying context, then confirm the exact variant, seller, and location before paying.
         </Text>
-        {phone.prices.length > 0 ? (
+        {selectedPrices.length > 0 ? (
           <View style={{ gap: theme.spacing.sm }}>
-            {phone.prices.map((price) => (
+            {selectedPrices.map((price) => (
               <PriceCard
-                key={`${price.store}-${price.scraped_at}`}
+                key={`${price.store}-${price.variant_id ?? selectedVariant?.id ?? 'base'}-${price.scraped_at}`}
                 store={price.store}
                 price={price.price_ngn}
                 inStock={price.in_stock}
@@ -565,10 +1088,72 @@ export const PhoneDetailParityContent = () => {
             align="start"
             eyebrow="No live prices yet"
             title="Retailer prices have not been synced for this phone"
-            message="This phone is in the catalog, but tracked store prices have not landed yet."
+            message={
+              marketplaceOffers.length > 0
+                ? 'Trusted Jumia and Slot prices have not landed yet. Use the Jiji marketplace context below only as a street-range signal.'
+                : 'This phone is in the catalog, but tracked store prices have not landed yet.'
+            }
           />
         )}
       </View>
+
+      {otherTrackedVariants.length > 0 ? (
+        <SurfaceCard style={{ gap: theme.spacing.md, backgroundColor: theme.colors.surfaceHigh }}>
+          <View style={{ gap: 4 }}>
+            <Text
+              style={{
+                color: theme.colors.inkMuted,
+                fontSize: 12,
+                fontWeight: '900',
+                letterSpacing: 0.7,
+                textTransform: 'uppercase',
+              }}
+            >
+              Other tracked variants
+            </Text>
+            <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+              These are the other RAM/storage combinations with live store pricing for this model.
+            </Text>
+          </View>
+          <View style={{ gap: theme.spacing.sm }}>
+            {otherTrackedVariants.map((variant) => {
+              const variantBestPrice = getLowestInStockPrice(variant.prices)
+
+              return (
+                <Pressable key={variant.id} onPress={() => setSelectedVariantId(variant.id)}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: theme.spacing.sm,
+                      paddingVertical: theme.spacing.xs,
+                      borderBottomWidth: 1,
+                      borderBottomColor: theme.colors.stroke,
+                    }}
+                  >
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={{ color: theme.colors.ink, fontSize: 14, fontWeight: '900' }}>
+                        {variant.label}
+                      </Text>
+                      <Text style={{ color: theme.colors.inkMuted, fontSize: 12 }}>
+                        {variant.prices.length} tracked store price{variant.prices.length === 1 ? '' : 's'}
+                      </Text>
+                    </View>
+                    <Text style={{ color: theme.colors.accentBrand, fontSize: 13, fontWeight: '900' }}>
+                      {formatCompactNaira(variantBestPrice)}
+                    </Text>
+                  </View>
+                </Pressable>
+              )
+            })}
+          </View>
+        </SurfaceCard>
+      ) : null}
+
+      {marketplaceOffers.length > 0 ? (
+        <MarketplaceOffersCard offers={marketplaceOffers} />
+      ) : null}
 
       <Divider />
 
@@ -654,6 +1239,75 @@ export const PhoneDetailParityContent = () => {
       <Divider />
 
       <View style={{ gap: theme.spacing.md }}>
+        <View style={{ gap: 4 }}>
+          <Text style={{ color: theme.colors.ink, fontSize: 18, fontWeight: '800' }}>
+            Next smart moves
+          </Text>
+          <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+            Keep this detail page from becoming a dead end. Use these paths to sanity-check timing, compare alternatives, and pressure-test this pick before you buy.
+          </Text>
+        </View>
+
+        <DetailActionCard
+          eyebrow="Timing verdict"
+          title="Read the full buy or wait case"
+          description="Open the expanded timing verdict if you want the deeper price read, risks, and purchase guidance."
+          actionLabel="Open buy or wait"
+          onPress={() => pushSlugRoute(router, '/buy-now-or-wait/[slug]', phone.slug)}
+        />
+        <DetailActionCard
+          eyebrow="Longevity verdict"
+          title="Check the still-worth-it case"
+          description="Use the long-term verdict when age, repair outlook, or resale confidence matters to this decision."
+          actionLabel="Open still worth it"
+          onPress={() => pushSlugRoute(router, '/still-worth-it/[slug]', phone.slug)}
+        />
+        <DetailActionCard
+          eyebrow="Used-market safety"
+          title="Check the used-phone guide"
+          description="Use seller questions, red flags, and inspection checks before paying for a used unit."
+          actionLabel="Open used guide"
+          onPress={() => pushSlugRoute(router, '/used/[slug]', phone.slug)}
+        />
+        <DetailActionCard
+          eyebrow="Price intelligence"
+          title="Open the full price history"
+          description="See tracked Jumia and Slot movement before trusting a current price as a real deal."
+          actionLabel="Open price history"
+          onPress={() => pushSlugRoute(router, '/price-history/[slug]', phone.slug)}
+        />
+        <DetailActionCard
+          eyebrow="Head to head"
+          title="Compare this phone against another option"
+          description="If you already have a serious alternative, move into Compare and pressure-test the two side by side."
+          actionLabel="Compare phones"
+          onPress={() =>
+            router.push({
+              pathname: '/compare',
+              params: compareTargetParams,
+            })
+          }
+        />
+        <DetailActionCard
+          eyebrow="Market pulse"
+          title="Ask the AI agent for today's alternatives"
+          description="A nearby phone may be a stronger buy right now, so ask Decide to scan alternatives before you lock in."
+          actionLabel="Ask AI agent"
+          onPress={() =>
+            router.push({
+              pathname: '/assistant',
+              params: {
+                mode: 'agent',
+                prompt: `What are the best alternatives to ${phone.name}?`,
+              },
+            })
+          }
+        />
+      </View>
+
+      <Divider />
+
+      <View style={{ gap: theme.spacing.md }}>
         <Text style={{ color: theme.colors.ink, fontSize: 18, fontWeight: '800' }}>
           Decide Scores
         </Text>
@@ -692,14 +1346,6 @@ export const PhoneDetailParityContent = () => {
         </Text>
         <PhoneSpecSheet phone={phone} />
       </View>
-
-      <Divider />
-
-      <MustCheckPanel
-        osType={phone.os_type}
-        brandName={phone.brand_name}
-        phoneName={phone.name}
-      />
 
       <Divider />
 

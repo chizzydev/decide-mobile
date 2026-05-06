@@ -71,6 +71,8 @@ Current mobile routes:
 - `/brands`
 - `/compare`
 - `/analyze`
+- `/deals`
+- `/deals/today`
 - `/saved`
 - `/alerts`
 - `/account`
@@ -80,7 +82,7 @@ Current shell alignment:
 
 - the bottom nav now matches the four primary web mobile destinations
 - `Saved`, `Alerts`, and `Account` remain secondary routes instead of primary tabs
-- account rediscovery now lives in the shell-level top-right account menu, which also surfaces `Saved` and `Alerts`
+- account rediscovery now lives in the shell-level top-right account menu, which also surfaces `Watchlist` and `My Alerts`
 - compare tray behavior stays mounted at the app-shell level while browsing, detail, and advisor flows, but it should step out of the way on `Saved`, `Alerts`, `Account`, and the dedicated `Compare` route itself
 
 Remaining shell difference:
@@ -92,14 +94,15 @@ Remaining shell difference:
 | Web feature | Source files | Mobile parity target | Notes |
 | --- | --- | --- | --- |
 | Guided assistant | `src/app/(app)/assistant/page.tsx`, `src/components/assistant/AssistantShell.tsx`, `src/components/assistant/ResultsPanel.tsx`, `src/hooks/useAssistant.ts`, `src/store/assistantStore.ts` | Exact parity with native adaptation | Highest-priority flow. Must preserve guided vs AI mode toggle, step indicator, iOS brand skip logic, results hierarchy, fallback states, and compare integration. |
-| AI agent | `src/components/assistant/AgentPanel.tsx`, `src/hooks/useAgent.ts` | Exact parity with native adaptation | Must preserve free-form prompt box, ambiguous candidate resolution, presentation cards, reasons, tradeoffs, alternatives, comparison rows, and actions. |
+| AI agent | `src/components/assistant/AgentPanel.tsx`, `src/hooks/useAgent.ts` | Exact parity with native adaptation | Must preserve free-form prompt box, catalog-derived brand understanding, Nigerian budget parsing, natural compare phrasing beyond `vs`, closest-match fallback behavior, ambiguous candidate resolution, mobile-first comparison cards with tracked configuration context, presentation cards, reasons, tradeoffs, alternatives, comparison rows, and action buttons. Mobile should call the backend assistant contract rather than reimplementing separate native brand/budget parsing. |
 | Browse phones | `src/app/(app)/phones/page.tsx`, `src/components/phone/PhoneFilters.tsx`, `src/components/phone/PhoneGrid.tsx`, `src/components/phone/PhoneCard.tsx` | Exact parity with native adaptation | Preserve search, OS filter, brand filter, budget filter, empty/error states, card anatomy, compare toggle, save button, and pricing/risk presentation. |
 | Phone detail | `src/app/(app)/phones/[slug]/page.tsx`, `src/components/phone/PriceAlertButton.tsx`, `src/components/phone/ReviewList.tsx` | Exact parity with native adaptation | Preserve breadcrumb intent conceptually, hero area, gray-market warning, price block, Decide scores, spec sheet, price alert, local support note, and reviews. |
 | Compare | `src/app/(app)/compare/page.tsx`, `src/components/layout/CompareTray.tsx`, `src/store/compareStore.ts` | Exact parity with native adaptation | Preserve compare tray, two-phone model, compare entry points, score section, price section, specs section. Side-by-side web layout should become native-friendly stacked or tabbed comparison on smaller screens. |
 | Analyze | `src/app/(app)/analyze/page.tsx`, `src/components/analyzer/AnalyzerPanel.tsx` | Exact parity with native adaptation | Preserve search-select-analyze flow, budget presets, custom budget entry, usage choices, verdict card, dealbreaker card, and alternatives section. |
+| Daily deals | `src/app/(app)/deals/today/page.tsx`, `src/app/(app)/deals/page.tsx`, `src/components/deals/DealCard.tsx` | Native parity with source-of-truth API | Preserve daily shortlist vs full radar distinction, tracked drop cards, verdict/detail/compare paths, empty state, and retention loops for watchlist, alerts, and compare. |
 | Brands | `src/app/(app)/brands/page.tsx` | Direct parity | Straightforward native screen. Secondary priority. |
-| Saved phones | `src/app/(app)/saved/page.tsx`, `src/components/phone/SaveButton.tsx` | Live parity with native adaptation | Saved syncing is now account-backed on mobile and should stay reachable from account-linked entry points as well as phone surfaces. |
-| Alerts | `src/app/(app)/alerts/page.tsx`, `src/components/phone/PriceAlertButton.tsx` | Live parity with native adaptation | Alerts are now account-owned on mobile. Creation from detail and management from the dedicated alerts route should remain discoverable through the shell account menu. |
+| Watchlist | `src/app/(app)/saved/page.tsx`, `src/components/phone/SaveButton.tsx`, `src/types/watchlist.ts`, `src/lib/watchDecision.ts` | Live parity with native adaptation | Mobile now consumes `/watchlist/me` instead of only the old saved-phone list. The screen includes saved count, alert coverage, recent movers, ownership signals, decision plans, smart compare pairs, alert creation, and watchlist removal. |
+| My Alerts | `src/app/(app)/alerts/page.tsx`, `src/components/phone/PriceAlertButton.tsx`, `src/lib/watchDecision.ts` | Live parity with native adaptation | Alerts are account-owned and now read together with Watchlist context: target/current/gap, focused variant, target-reached state, ownership-aware next action, compare handoff, and smart next-alert suggestions for unprotected watched phones. |
 | Account | `src/app/(app)/account/page.tsx` | Live parity with native adaptation | Account is a secondary shell destination. Mobile should keep it reachable through top-level profile or overflow access instead of promoting it into the primary bottom nav. |
 | Auth | `src/app/(auth)/*`, `src/lib/auth.ts` | Native rewrite required | Must not reuse NextAuth UI/session model. Mobile now has native login, register, forgot-password, and reset-password screens, with tokenized reset handling verified on Android for invalid and expired link states. Post-auth routing should return the user to the originating screen and fall back to `Advisor`, not `Account`, and Android native Google sign-in should reopen the chooser instead of silently locking the user to the last Gmail. Real-device QA now also confirms that signing out, choosing a different on-device Gmail, and switching back again all honor the selected Google identity cleanly. The live backend also now has verified login lockout, reset-abuse blocking, session revocation after reset, and persisted audit events backing those flows. |
 | Marketing pages | `src/app/(marketing)/*` | Web-only for initial mobile build | Useful later as native marketing/onboarding inspiration, but not part of the core authenticated app parity target. |
@@ -172,8 +175,8 @@ Recommended native shell:
   - `Compare`
 - top-right shell account access:
   - `Account`
-  - `Saved`
-  - `Alerts`
+  - `Watchlist`
+  - `My Alerts`
   - auth entry or sign-out actions as appropriate
 - Advisor home modules:
   - use the first Assistant screen for secondary quick access that does not deserve a permanent tab
@@ -204,6 +207,26 @@ This matches the existing web mobile navigation model much more closely than the
 ## Final audit conclusion
 
 The web app already provides a strong and usable source of truth for the Android app.
+
+Current mobile inheritance progress:
+
+- DM Advisor AI Agent now mirrors the web/API presentation shape for variant-aware compare answers.
+- Suggested next actions are interactive mobile cards instead of passive text.
+- Guided brand selection now prefers live catalog brands, so new active brands like Oppo/Vivo can appear without another app code edit.
+- Browse filters now inherit active catalog brands too.
+- Browse now uses the same discovery-style catalog loading as web, so All OS / All brands / All budgets and individual brand filters show the catalog instead of looking empty until search.
+- Browse, detail, and compare now expose trusted-store freshness context so mobile does not flatten old Jumia/Slot checks into timeless prices.
+- Compare winner labels now use actual phone names instead of raw Phone A/Phone B language where the result data is available.
+- Compare now inherits the web distribution lane in native form: share comparison, share/copy the public web compare link through the native share sheet, open the public compare page, and share a compact snapshot-style summary for messaging apps.
+- Watchlist now inherits the web retention hub: `/watchlist/me`, alert coverage, recent price movement, ownership signals, smart compare suggestions, and deterministic next actions.
+- My Alerts now inherits the web alert layer: alerts are shown with watchlist context, target/current gap, focused variant context, ownership-aware guidance, and smart next-alert suggestions for unprotected watched phones.
+- DM now has native decision routes for `/used/[slug]`, `/buy-now-or-wait/[slug]`, `/still-worth-it/[slug]`, and `/price-history/[slug]`.
+- Those screens consume the same API truth used by web where available: editorial buy/wait, editorial still-worth-it, and market price-history endpoints.
+- Phone detail now keeps users inside the native app for used safety, buy/wait, still-worth-it, and full price-history paths instead of handing those core decision flows back to web.
+- Analyze now inherits the web journey chooser, so users can pivot to Advisor, Compare, today's live deals shortlist, or the native used checker before filling the analyzer form.
+- Compare now inherits the web landing experience when no pair is selected: hero context, journey cards, live-deals entry, and suggested head-to-head starting points from the catalog.
+- DM now has native `/deals/today` and `/deals` routes backed by the same `/market/deals/radar` API used by web, including daily shortlist stats, tracked drop cards, verdict/detail actions, full-radar handoff, and retention paths for watchlist, alerts, and compare.
+- DM now has a native `/used/checker` safety entry for tokunbo/used offers, with a quick AI Agent handoff and baseline inspection checks.
 
 The correct path is not to continue improvising on the current generic scaffold.
 The correct path is to rebuild the mobile app around the real Decide app shell and the real Decide decision flows:

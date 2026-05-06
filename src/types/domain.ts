@@ -1,20 +1,10 @@
 export type PreferenceOsType = 'android' | 'ios' | 'any'
 export type PhoneOsType = 'android' | 'ios'
-export type StoreType = 'jumia' | 'slot'
+export type StoreType = 'jumia' | 'slot' | 'jiji'
 export type GrayMarketRisk = 'low' | 'medium' | 'high'
 export type LocalSupportQuality = 'good' | 'fair' | 'poor'
 
-export type BrandPreference =
-  | 'samsung'
-  | 'tecno'
-  | 'infinix'
-  | 'xiaomi'
-  | 'google'
-  | 'oneplus'
-  | 'itel'
-  | 'realme'
-  | 'apple'
-  | 'any'
+export type BrandPreference = string
 
 export type UsageType =
   | 'general'
@@ -115,30 +105,364 @@ export interface SavedPhoneItem {
   price_ngn: number | null
 }
 
+export interface WatchlistAlertSignals {
+  active_alert_count: number
+  nearest_target_price: number | null
+  nearest_alert_store: StoreType | null
+}
+
+export interface WatchlistOwnershipSignals {
+  support_outlook: SupportOutlook
+  repair_outlook: RepairSupportOutlook
+  resale_outlook: ResaleOutlook
+}
+
+export interface WatchlistFocusedVariant {
+  id: number | null
+  label: string | null
+  ram_gb: number | null
+  storage_gb: number | null
+  is_default: boolean
+}
+
+export interface WatchlistItem {
+  saved_entry_id: string
+  saved_at: string
+  phone_id: number
+  phone_name: string
+  phone_slug: string
+  brand_name: string
+  image_url: string | null
+  current_best_price_ngn: number | null
+  freshest_price_at: string | null
+  recent_drop_amount_ngn: number | null
+  recent_drop_percent: number | null
+  recent_drop_store: StoreType | null
+  alerts: WatchlistAlertSignals
+  ownership: WatchlistOwnershipSignals
+  focused_variant: WatchlistFocusedVariant | null
+}
+
+export interface WatchlistSummary {
+  saved_count: number
+  alert_covered_count: number
+  recently_cheaper_count: number
+  unprotected_count: number
+}
+
+export interface WatchlistResponse {
+  generated_at: string
+  summary: WatchlistSummary
+  items: WatchlistItem[]
+}
+
 export interface CurrentPrice {
   store: StoreType
   price_ngn: number
   url: string | null
   in_stock: boolean
   scraped_at: string
+  variant_id?: number | null
+  variant_label?: string | null
+  variant_ram_gb?: number | null
+  variant_storage_gb?: number | null
+}
+
+export type MarketplaceSource = 'jiji'
+
+export interface MarketplaceOffer {
+  id: number
+  phone_id: number
+  variant_id: number | null
+  source: MarketplaceSource
+  listing_title: string
+  price_ngn: number
+  url: string
+  location: string | null
+  condition_label: string | null
+  seller_type: string | null
+  confidence_score: number
+  trust_label: string
+  deal_quality?: 'strong_lead' | 'fair_lead' | 'context_only' | 'risky'
+  risk_level?: 'low' | 'medium' | 'high'
+  buyer_note?: string | null
+  reason_labels?: string[] | null
+  safe_buying_steps?: string[] | null
+  previous_price_ngn?: number | null
+  is_active: boolean
+  scraped_at: string
+}
+
+export interface MarketplaceLeadItem extends MarketplaceOffer {
+  phone_name: string
+  phone_slug: string
+  brand_name: string
+  os_type: PhoneOsType
+  image_url: string | null
+  variant_label: string | null
+  variant_ram_gb: number | null
+  variant_storage_gb: number | null
+  trusted_price_ngn: number | null
+}
+
+export interface MarketplaceLeadsResponse {
+  source: MarketplaceSource
+  generated_at: string
+  count: number
+  summary: {
+    strong_leads: number
+    fair_leads: number
+    high_risk_leads: number
+  }
+  offers: MarketplaceLeadItem[]
+  note: string
+  safety_note: string
+}
+
+export interface PhoneMarketplaceOffersResponse {
+  phone_id: number
+  phone_name: string
+  source: MarketplaceSource
+  count: number
+  offers: MarketplaceOffer[]
+  note: string
+}
+
+export interface PhoneVariant {
+  id: number
+  phone_id: number
+  label: string
+  ram_gb: number | null
+  storage_gb: number | null
+  is_default: boolean
+  is_active: boolean
+  prices: CurrentPrice[]
 }
 
 export interface PriceAlert {
   id: number
   phone_id: number
-  phone_name?: string
+  user_id?: string | null
+  phone_name: string
+  phone_slug?: string | null
+  variant_id?: number | null
+  variant_label?: string | null
+  variant_ram_gb?: number | null
+  variant_storage_gb?: number | null
   email: string
   target_price: number
-  store: 'jumia' | 'slot' | null
+  store: StoreType | null
+  nearby_deals_enabled?: boolean
+  marketplace_alerts_enabled?: boolean
+  max_above_target_percent?: number
   is_active: boolean
   triggered_at: string | null
   created_at: string
+  current_price_ngn?: number | null
+  current_price_fresh_at?: string | null
 }
 
 export interface CreatePriceAlertInput {
   phone_id: number
+  variant_id?: number
   target_price: number
-  store?: 'jumia' | 'slot'
+  store?: StoreType
+  nearby_deals_enabled?: boolean
+  marketplace_alerts_enabled?: boolean
+  max_above_target_percent?: number
+}
+
+export interface AlertEntitlement {
+  plan: 'free' | 'premium'
+  label: string
+  max_active_alerts: number
+  max_creations_per_24h: number
+  min_seconds_between_creations: number
+  marketplace_alerts_enabled: boolean
+  smart_nearby_alerts_enabled: boolean
+  max_smart_notifications_per_alert_per_week: number
+  default_max_above_target_percent: number
+}
+
+export interface AlertPremiumCheckout {
+  plan: 'premium'
+  label: string
+  reference: string
+  checkout_url: string
+  amount_ngn: number
+  currency: 'NGN'
+  duration_days: number
+}
+
+export type EditorialTone = 'positive' | 'neutral' | 'warning' | 'negative'
+export type PricePosition = 'near_low' | 'mid_range' | 'near_high' | 'unknown'
+export type SupportOutlook = 'strong' | 'good' | 'limited' | 'expired' | 'unknown'
+export type RepairSupportOutlook = 'strong' | 'fair' | 'weak' | 'unknown'
+export type ResaleOutlook = 'strong' | 'fair' | 'weak' | 'unknown'
+export type BuyNowWaitLabel =
+  | 'buy_now'
+  | 'buy_if_needed'
+  | 'wait_for_better_price'
+  | 'wait'
+  | 'skip'
+export type StillWorthItLabel =
+  | 'still_worth_it'
+  | 'worth_it_if_discounted'
+  | 'aging_fast'
+  | 'not_worth_it'
+
+export interface EditorialPhoneSummary {
+  id: number
+  name: string
+  slug: string
+  brand_name: string
+  image_url: string | null
+  released_year: number | null
+}
+
+export interface EditorialVerdict<TLabel extends string> {
+  label: TLabel
+  headline: string
+  summary: string
+  tone: EditorialTone
+}
+
+export interface EditorialPriceSignal {
+  current_best_price_ngn: number | null
+  historical_low_price_ngn: number | null
+  historical_high_price_ngn: number | null
+  price_position: PricePosition
+  tracked_days: number
+  tracked_store_count: number
+  recent_drop_count: number
+  strongest_recent_drop_ngn: number | null
+  strongest_recent_drop_percent: number | null
+  freshest_scraped_at: string | null
+  summary: string
+}
+
+export interface LongevitySignal {
+  years_since_release: number | null
+  estimated_years_of_support_left: number | null
+  support_outlook: SupportOutlook
+  summary: string
+}
+
+export interface RepairSupportSignal {
+  outlook: RepairSupportOutlook
+  summary: string
+}
+
+export interface ResaleValueSignal {
+  outlook: ResaleOutlook
+  summary: string
+}
+
+export interface BuyNowWaitResponse {
+  phone: EditorialPhoneSummary
+  verdict: EditorialVerdict<BuyNowWaitLabel>
+  reasons: string[]
+  tradeoffs: string[]
+  price_signal: EditorialPriceSignal
+  longevity_signal: LongevitySignal
+  repair_support_signal: RepairSupportSignal
+  resale_value_signal: ResaleValueSignal
+  generated_at: string
+}
+
+export interface StillWorthItResponse {
+  phone: EditorialPhoneSummary
+  verdict: EditorialVerdict<StillWorthItLabel>
+  reasons: string[]
+  tradeoffs: string[]
+  price_signal: EditorialPriceSignal
+  longevity_signal: LongevitySignal
+  repair_support_signal: RepairSupportSignal
+  resale_value_signal: ResaleValueSignal
+  generated_at: string
+}
+
+export interface PriceHistoryPoint {
+  price_ngn: number
+  in_stock: boolean
+  scraped_at: string
+}
+
+export interface StorePriceHistorySeries {
+  store: StoreType
+  current_price_ngn: number | null
+  previous_price_ngn: number | null
+  change_amount_ngn: number | null
+  change_percent: number | null
+  freshest_scraped_at: string | null
+  points: PriceHistoryPoint[]
+}
+
+export interface PhonePriceHistoryVariantOption {
+  id: number
+  label: string
+  is_default: boolean
+  tracked_store_count: number
+  current_best_price_ngn: number | null
+}
+
+export interface PhonePriceHistoryResponse {
+  phone_id: number
+  phone_name: string
+  phone_slug: string
+  brand_name: string
+  image_url: string | null
+  days: number
+  selected_variant_id: number | null
+  selected_variant_label: string | null
+  available_variants: PhonePriceHistoryVariantOption[]
+  series: StorePriceHistorySeries[]
+  summary: {
+    lowest_current_price_ngn: number | null
+    highest_current_price_ngn: number | null
+    tracked_store_count: number
+    freshest_scraped_at: string | null
+  }
+}
+
+export interface PriceDropRadarFilters {
+  limit: number
+  os_type?: PhoneOsType
+  brand_slug?: string
+  max_price?: number
+  min_drop_ngn?: number
+}
+
+export interface PriceDropRadarItem {
+  phone_id: number
+  phone_name: string
+  phone_slug: string
+  brand_name: string
+  image_url: string | null
+  variant_id: number | null
+  variant_label: string | null
+  variant_ram_gb: number | null
+  variant_storage_gb: number | null
+  store: StoreType
+  current_price_ngn: number
+  previous_price_ngn: number
+  change_amount_ngn: number
+  change_percent: number | null
+  url: string | null
+  in_stock: boolean
+  scraped_at: string
+  previous_scraped_at: string | null
+  ownership: {
+    longevity_signal: LongevitySignal
+    repair_support_signal: RepairSupportSignal
+    resale_value_signal: ResaleValueSignal
+  } | null
+}
+
+export interface PriceDropRadarResponse {
+  filters: PriceDropRadarFilters
+  generated_at: string
+  deals: PriceDropRadarItem[]
 }
 
 export interface PhoneReview {
@@ -240,6 +564,7 @@ export interface PhoneDetail extends PhoneSummary {
   security_updates_years: number | null
   is_active: boolean
   source_id: string | null
+  variants?: PhoneVariant[]
 }
 
 export interface PhoneFilters {
@@ -312,6 +637,8 @@ export interface RecommendationResult {
 export interface CompareBody {
   slug_a: string
   slug_b: string
+  left_variant_id?: number
+  right_variant_id?: number
   priorities?: PriorityWeights
 }
 
@@ -328,6 +655,42 @@ export interface CompareResult {
   phone_b: PhoneDetail
   rows: CompareRow[]
   overall_winner: string | null
+  summary?: {
+    headline: string
+    subheadline: string
+    strengths_a: string[]
+    strengths_b: string[]
+  }
+  ownership?: {
+    phone_a: {
+      longevity_signal: LongevitySignal
+      repair_support_signal: RepairSupportSignal
+      resale_value_signal: ResaleValueSignal
+    }
+    phone_b: {
+      longevity_signal: LongevitySignal
+      repair_support_signal: RepairSupportSignal
+      resale_value_signal: ResaleValueSignal
+    }
+  }
+  focused_variants?: {
+    phone_a: {
+      id: number | null
+      label: string | null
+      ram_gb: number | null
+      storage_gb: number | null
+      is_default: boolean
+      prices: CurrentPrice[]
+    }
+    phone_b: {
+      id: number | null
+      label: string | null
+      ram_gb: number | null
+      storage_gb: number | null
+      is_default: boolean
+      prices: CurrentPrice[]
+    }
+  }
 }
 
 export interface VerdictMeta {
@@ -403,6 +766,14 @@ export interface AgentPresentationComparisonRow {
   is_priority_row: boolean
 }
 
+export interface AgentPresentationComparisonSubject {
+  side: 'a' | 'b'
+  name: string
+  slug: string
+  variant_label?: string | null
+  image_url?: string | null
+}
+
 export interface AgentPresentation {
   mode: 'recommend' | 'analyze' | 'compare' | 'lookup'
   title: string
@@ -415,6 +786,7 @@ export interface AgentPresentation {
   primary_phone?: AgentPresentationPhoneItem
   alternatives: AgentPresentationPhoneItem[]
   comparison_rows?: AgentPresentationComparisonRow[]
+  comparison_subjects?: AgentPresentationComparisonSubject[]
   actions: AgentPresentationAction[]
 }
 

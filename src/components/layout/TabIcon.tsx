@@ -3,11 +3,48 @@ import { View } from 'react-native'
 import { theme } from '@/constants/theme'
 
 interface TabIconProps {
-  name: 'advisor' | 'browse' | 'analyze' | 'compare'
+  name: 'home' | 'advisor' | 'browse' | 'analyze' | 'compare'
   color: string
 }
 
 export const TabIcon = ({ name, color }: TabIconProps) => {
+  if (name === 'home') {
+    return (
+      <View
+        style={{
+          width: 20,
+          height: 20,
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+        }}
+      >
+        <View
+          style={{
+            position: 'absolute',
+            top: 2,
+            width: 12,
+            height: 12,
+            borderLeftWidth: 1.5,
+            borderTopWidth: 1.5,
+            borderColor: color,
+            transform: [{ rotate: '45deg' }],
+          }}
+        />
+        <View
+          style={{
+            width: 15,
+            height: 12,
+            borderWidth: 1.5,
+            borderTopWidth: 0,
+            borderColor: color,
+            borderBottomLeftRadius: theme.radii.sm,
+            borderBottomRightRadius: theme.radii.sm,
+          }}
+        />
+      </View>
+    )
+  }
+
   if (name === 'advisor') {
     return (
       <View

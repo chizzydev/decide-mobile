@@ -1,4 +1,5 @@
 import { Link } from 'expo-router'
+import { memo } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
 import { SavePhoneButton } from '@/components/phone/SyncedSavePhoneButton'
@@ -10,6 +11,7 @@ import { useCompareStore } from '@/features/compare/state/compare-store'
 import { PhoneSummary } from '@/types/domain'
 import { formatCompactNaira } from '@/utils/formatNaira'
 import { formatGb, formatHz, formatMah, formatMp } from '@/utils/formatSpecs'
+import { getFreshestScrapedAt, getPriceFreshness, PriceFreshnessTone } from '@/utils/priceFreshness'
 
 interface CatalogParityPhoneCardProps {
   phone: PhoneSummary & { lowest_price_ngn?: number | null }
@@ -53,7 +55,13 @@ const mapPhoneToComparePhone = (phone: PhoneSummary) => ({
   os_type: phone.os_type,
 })
 
-export const CatalogParityPhoneCard = ({
+const freshnessToneColor: Record<PriceFreshnessTone, string> = {
+  fresh: theme.colors.success,
+  aging: theme.colors.warning,
+  stale: theme.colors.error,
+}
+
+const CatalogParityPhoneCardComponent = ({
   phone,
   caption,
 }: CatalogParityPhoneCardProps) => {
@@ -65,6 +73,8 @@ export const CatalogParityPhoneCard = ({
   const lowestPrice =
     phone.lowest_price_ngn ??
     (phone.prices.length > 0 ? Math.min(...phone.prices.map((price) => price.price_ngn)) : null)
+  const trustedStores = Array.from(new Set(phone.prices.map((price) => price.store))).filter(Boolean)
+  const freshness = getPriceFreshness(getFreshestScrapedAt(phone.prices))
 
   const specPills = [
     { label: 'Battery', value: formatMah(phone.battery_mah) },
@@ -249,8 +259,26 @@ export const CatalogParityPhoneCard = ({
                   {formatCompactNaira(lowestPrice)}
                 </Text>
                 <Text style={{ color: theme.colors.inkSoft, fontSize: 12 }}>
-                  Live Nigeria pricing
+                  {trustedStores.length > 0
+                    ? `Trusted ${trustedStores.join('/')} price`
+                    : 'No trusted store price yet'}
                 </Text>
+                {phone.prices.length === 0 ? (
+                  <Text style={{ color: theme.colors.inkMuted, fontSize: 11, lineHeight: 16 }}>
+                    Check the details page for Jiji/marketplace context if available.
+                  </Text>
+                ) : (
+                  <Text
+                    style={{
+                      color: freshnessToneColor[freshness.tone],
+                      fontSize: 11,
+                      fontWeight: '800',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {freshness.label}
+                  </Text>
+                )}
               </View>
 
               <InlinePill
@@ -298,3 +326,5 @@ export const CatalogParityPhoneCard = ({
     </View>
   )
 }
+
+export const CatalogParityPhoneCard = memo(CatalogParityPhoneCardComponent)

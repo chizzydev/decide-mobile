@@ -1,5 +1,5 @@
-import { PhoneDetailScreen } from '@/features/phones/screens/PhoneDetailScreen'
+import { PhoneDetailParityContent } from '@/features/phones/components/PhoneDetailParityContent'
 
 export default function PhoneDetailRoute() {
-  return <PhoneDetailScreen />
+  return <PhoneDetailParityContent />
 }

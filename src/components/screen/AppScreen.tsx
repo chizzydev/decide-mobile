@@ -11,6 +11,7 @@ import {
 } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { AppFooter } from '@/components/layout/AppFooter'
 import { ShellAccountMenu } from '@/components/layout/ShellAccountMenu'
 import { theme } from '@/constants/theme'
 
@@ -43,7 +44,7 @@ export const AppScreen = ({
           maxWidth: isCompact ? undefined : 960,
           alignSelf: isCompact ? 'stretch' : 'center',
           paddingHorizontal: isCompact ? theme.spacing.md : theme.spacing.lg,
-          paddingBottom: theme.spacing.xxl * 2 + insets.bottom,
+          paddingBottom: theme.spacing.xl,
           gap: theme.spacing.lg,
         },
         contentStyle,
@@ -59,8 +60,8 @@ export const AppScreen = ({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Go to Decide advisor"
-          onPress={() => router.push('/assistant')}
+          accessibilityLabel="Go to Decide home"
+          onPress={() => router.push('/home' as never)}
           style={({ pressed }) => ({
             opacity: pressed ? 0.9 : 1,
           })}
@@ -129,10 +130,12 @@ export const AppScreen = ({
           }}
         >
           {content}
+          <AppFooter />
         </ScrollView>
       ) : (
         <View style={{ flex: 1, paddingTop: isCompact ? theme.spacing.md : theme.spacing.lg }}>
           {content}
+          <AppFooter />
         </View>
       )}
     </SafeAreaView>

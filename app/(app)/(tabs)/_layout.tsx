@@ -20,7 +20,8 @@ export default function AppTabsLayout() {
         },
       }}
     >
-      <Tabs.Screen name="assistant" options={{ title: 'Assistant' }} />
+      <Tabs.Screen name="home" options={{ title: 'Home' }} />
+      <Tabs.Screen name="assistant" options={{ title: 'Advisor' }} />
       <Tabs.Screen name="phones" options={{ title: 'Browse' }} />
       <Tabs.Screen name="analyze" options={{ title: 'Analyze' }} />
       <Tabs.Screen name="compare" options={{ title: 'Compare' }} />

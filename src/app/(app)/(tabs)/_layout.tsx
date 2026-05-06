@@ -29,6 +29,13 @@ export default function AppTabsLayout() {
       }}
     >
       <Tabs.Screen
+        name="home"
+        options={{
+          title: 'Home',
+          tabBarIcon: ({ color }) => <TabIcon name="home" color={color} />,
+        }}
+      />
+      <Tabs.Screen
         name="assistant"
         options={{
           title: 'Advisor',
@@ -45,8 +52,7 @@ export default function AppTabsLayout() {
       <Tabs.Screen
         name="analyze"
         options={{
-          title: 'Analyze',
-          tabBarIcon: ({ color }) => <TabIcon name="analyze" color={color} />,
+          href: null,
         }}
       />
       <Tabs.Screen

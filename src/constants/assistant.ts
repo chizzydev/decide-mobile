@@ -143,4 +143,5 @@ export const GRAY_MARKET_LABELS: Record<string, string> = {
 export const STORE_LABELS: Record<string, string> = {
   jumia: 'Jumia',
   slot: 'Slot',
+  jiji: 'Jiji marketplace',
 }

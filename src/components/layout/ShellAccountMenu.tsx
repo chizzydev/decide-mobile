@@ -243,12 +243,12 @@ export const ShellAccountMenu = () => {
                 onPress={() => openRoute('/account')}
               />
               <MenuAction
-                label="Saved phones"
-                description="Open the shortlist tied to this account."
+                label="Watchlist"
+                description="Saved phones, alert coverage, and market movement."
                 onPress={() => openRoute('/saved')}
               />
               <MenuAction
-                label="My alerts"
+                label="My Alerts"
                 description="Manage the alerts owned by this account."
                 onPress={() => openRoute('/alerts')}
               />

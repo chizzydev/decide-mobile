@@ -82,6 +82,7 @@ export const useAssistant = () => {
     selectOs,
     selectBrand,
     selectBudget,
+    setBudgetMin: store.setBudgetMin,
     selectUsage,
     updatePriority,
     submitAssistant,

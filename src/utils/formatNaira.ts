@@ -1,4 +1,4 @@
-const nairaPrefix = '₦'
+const nairaPrefix = '\u20A6'
 
 const formatCompactValue = (value: number): string => {
   const rounded = Number(value.toFixed(1))

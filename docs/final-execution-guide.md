@@ -311,6 +311,8 @@ Use these docs as the planning source of truth:
 - C:\Users\HP\dm\docs\market-intelligence-architecture.md
 - C:\Users\HP\dm\docs\feature-priority-scorecard.md
 - C:\Users\HP\dm\docs\phase-status.md
+- C:\Users\HP\decide-web\docs\current-phase.md
+- C:\Users\HP\decide-api\docs\current-phase.md
 
 Important working rule:
 - do not treat every brainstormed idea as approved

@@ -1,5 +1,5 @@
 import { get } from '@/api/client'
-import { PhoneDetail, PhoneSummary } from '@/types/domain'
+import { PhoneDetail, PhoneMarketplaceOffersResponse, PhoneSummary } from '@/types/domain'
 
 export interface PhoneFilters {
   [key: string]: string | number | boolean | undefined
@@ -24,3 +24,8 @@ export const searchPhones = (q: string): Promise<PhoneSummary[]> =>
 
 export const getPhoneBySlug = (slug: string): Promise<PhoneDetail> =>
   get<PhoneDetail>(`/phones/${slug}`)
+
+export const getPhoneMarketplaceOffers = (
+  slug: string
+): Promise<PhoneMarketplaceOffersResponse> =>
+  get<PhoneMarketplaceOffersResponse>(`/phones/${slug}/marketplace-offers`)

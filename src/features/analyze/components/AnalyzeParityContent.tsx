@@ -108,6 +108,56 @@ const InsightItem = ({ text }: { text: string }) => (
   </View>
 )
 
+const AnalyzeStartCard = ({
+  eyebrow,
+  title,
+  description,
+  actionLabel,
+  onPress,
+}: {
+  eyebrow: string
+  title: string
+  description: string
+  actionLabel: string
+  onPress: () => void
+}) => (
+  <Pressable onPress={onPress}>
+    {({ pressed }) => (
+      <SurfaceCard
+        style={{
+          flex: 1,
+          minWidth: 220,
+          gap: theme.spacing.xs,
+          opacity: pressed ? 0.96 : 1,
+          borderColor: pressed ? theme.colors.accentBrand : theme.colors.stroke,
+          backgroundColor: pressed ? theme.colors.accentSubtle : theme.colors.surface,
+        }}
+      >
+        <Text
+          style={{
+            color: theme.colors.accentBrand,
+            fontSize: 11,
+            fontWeight: '900',
+            letterSpacing: 0.5,
+            textTransform: 'uppercase',
+          }}
+        >
+          {eyebrow}
+        </Text>
+        <Text style={{ color: theme.colors.ink, fontSize: 16, fontWeight: '900' }}>
+          {title}
+        </Text>
+        <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+          {description}
+        </Text>
+        <Text style={{ color: theme.colors.accentBrand, fontSize: 12, fontWeight: '900' }}>
+          {actionLabel}
+        </Text>
+      </SurfaceCard>
+    )}
+  </Pressable>
+)
+
 const DetailSection = ({
   title,
   items,
@@ -470,6 +520,7 @@ export const AnalyzeParityContent = () => {
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [selectedPhone, setSelectedPhone] = useState<PhoneSummary | null>(null)
   const [budget, setBudget] = useState<number | null>(null)
+  const [customBudgetText, setCustomBudgetText] = useState('')
   const [usageType, setUsageType] = useState<(typeof USAGE_OPTIONS)[number]['slug'] | null>(null)
   const [prefillApplied, setPrefillApplied] = useState(false)
 
@@ -502,7 +553,9 @@ export const AnalyzeParityContent = () => {
     mutationFn: analyzePhone,
   })
 
-  const canSubmit = Boolean(selectedPhone && budget && usageType)
+  const customBudget = customBudgetText ? Number(customBudgetText) : null
+  const activeBudget = customBudget ?? budget
+  const canSubmit = Boolean(selectedPhone && activeBudget && usageType)
   const verdict = analyzeMutation.data?.verdict
   const alternatives = analyzeMutation.data?.alternatives ?? []
   const mustCheckPhone = verdict?.phone ?? selectedPhone
@@ -511,10 +564,46 @@ export const AnalyzeParityContent = () => {
 
   return (
     <AppScreen
-      eyebrow="Should I buy this phone?"
-      title="Analyze"
-      subtitle="Search for a phone, set your budget and use case, and see whether it is truly worth it."
+      eyebrow="Phone analyzer"
+      title="Should I buy this phone?"
+      subtitle="Analyze is for buyers who already have a specific phone in mind and want a clearer yes, no, or maybe before they spend."
     >
+      <View style={{ gap: theme.spacing.md }}>
+        <Text style={{ color: theme.colors.inkSoft, fontSize: 14, lineHeight: 22 }}>
+          Decide checks fit, tradeoffs, and better alternatives against your budget and use case.
+        </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+          <AnalyzeStartCard
+            eyebrow="Need a recommendation?"
+            title="Use the advisor instead"
+            description="Start with the guided advisor when you are not yet sure which phone belongs on your shortlist."
+            actionLabel="Open advisor"
+            onPress={() => router.push('/assistant')}
+          />
+          <AnalyzeStartCard
+            eyebrow="Timing first?"
+            title="Check live deals today"
+            description="Open the deals radar if a strong price cut is more likely to change your decision than the phone itself."
+            actionLabel="Open today's shortlist"
+            onPress={() => router.push('/deals/today' as never)}
+          />
+          <AnalyzeStartCard
+            eyebrow="Two finalists?"
+            title="Go straight to compare"
+            description="Use Compare when your real question is which of two phones wins for your money."
+            actionLabel="Compare phones"
+            onPress={() => router.push('/compare')}
+          />
+          <AnalyzeStartCard
+            eyebrow="Buying tokunbo?"
+            title="Open the used checker"
+            description="Use the used-phone checker when the real risk is seller trust, converted hardware, or whether a tokunbo offer is actually safe."
+            actionLabel="Open used checker"
+            onPress={() => router.push('/used/checker' as never)}
+          />
+        </View>
+      </View>
+
       <SurfaceCard style={{ gap: theme.spacing.lg }}>
         <SectionIntro
           eyebrow="Analyzer setup"
@@ -626,7 +715,10 @@ export const AnalyzeParityContent = () => {
                 key={preset.value}
                 label={preset.label}
                 active={budget === preset.value}
-                onPress={() => setBudget(preset.value)}
+                onPress={() => {
+                  setBudget(preset.value)
+                  setCustomBudgetText('')
+                }}
               />
             ))}
           </View>
@@ -635,8 +727,11 @@ export const AnalyzeParityContent = () => {
             keyboardType="number-pad"
             placeholder="Or type a custom amount"
             placeholderTextColor={theme.colors.inkMuted}
-            value={budget && !QUICK_BUDGETS.some((tier) => tier.value === budget) ? String(budget) : ''}
-            onChangeText={(value) => setBudget(value ? Number(value.replace(/[^\d]/g, '')) : null)}
+            value={customBudgetText}
+            onChangeText={(value) => {
+              setCustomBudgetText(value.replace(/[^\d]/g, ''))
+              setBudget(null)
+            }}
             style={{
               minHeight: 48,
               borderRadius: theme.radii.lg,
@@ -694,10 +789,10 @@ export const AnalyzeParityContent = () => {
           loading={analyzeMutation.isPending}
           disabled={!canSubmit}
           onPress={() => {
-            if (!selectedPhone || !budget || !usageType) return
+            if (!selectedPhone || !activeBudget || !usageType) return
             analyzeMutation.mutate({
               phone_slug: selectedPhone.slug,
-              budget,
+              budget: activeBudget,
               usage_type: usageType,
             })
           }}
@@ -715,11 +810,11 @@ export const AnalyzeParityContent = () => {
             {
               label: 'Try again',
               onPress: () => {
-                if (!selectedPhone || !budget || !usageType) return
+                if (!selectedPhone || !activeBudget || !usageType) return
 
                 analyzeMutation.mutate({
                   phone_slug: selectedPhone.slug,
-                  budget,
+                  budget: activeBudget,
                   usage_type: usageType,
                 })
               },
@@ -747,7 +842,7 @@ export const AnalyzeParityContent = () => {
           {verdict ? (
             <VerdictCard
               verdict={verdict}
-              budget={budget ?? 0}
+              budget={activeBudget ?? 0}
               onOpenPhone={(slug) => router.push({ pathname: '/phones/[slug]', params: { slug } })}
             />
           ) : null}

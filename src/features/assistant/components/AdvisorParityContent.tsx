@@ -1,13 +1,13 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, router, useLocalSearchParams } from 'expo-router'
 import { Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { decide } from '@/api/agent'
+import { getBrands } from '@/api/brands'
 import {
   ANDROID_BRANDS,
-  BUDGET_TIERS,
   PRIORITY_OPTIONS,
   STORE_LABELS,
   USAGE_OPTIONS,
@@ -16,6 +16,7 @@ import { theme } from '@/constants/theme'
 import { EmptyState, ErrorState, LoadingState } from '@/components/feedback/FeedbackStates'
 import { AppWordmark } from '@/components/layout/AppWordmark'
 import { ShellAccountMenu } from '@/components/layout/ShellAccountMenu'
+import { MustCheckPanel } from '@/components/phone/MustCheckPanel'
 import { PhoneThumbnail } from '@/components/phone/PhoneThumbnail'
 import { ScoreBarGroup } from '@/components/phone/ScoreBarGroup'
 import { AppButton } from '@/components/ui/AppButton'
@@ -23,7 +24,6 @@ import { InlinePill } from '@/components/ui/InlinePill'
 import { SurfaceCard } from '@/components/ui/SurfaceCard'
 import { useAssistant } from '@/features/assistant/hooks/useAssistant'
 import { useCompareStore } from '@/features/compare/state/compare-store'
-import { useAuthStore } from '@/store/auth-store'
 import type {
   AgentAmbiguousResponse,
   AgentPresentation,
@@ -37,6 +37,27 @@ import { formatCompactNaira, formatFullNaira } from '@/utils/formatNaira'
 import { getMatchColor } from '@/utils/matchTone'
 
 type AssistantMode = 'guided' | 'agent'
+type GuidedBudgetMode = 'tier' | 'exact' | 'range'
+
+const GUIDED_BUDGET_TIERS = [
+  { label: 'Entry', sublabel: 'Under ₦80k', min: undefined, max: 80_000 },
+  { label: 'Mid', sublabel: '₦80k - ₦150k', min: 80_000, max: 150_000 },
+  { label: 'Premium', sublabel: '₦150k - ₦300k', min: 150_000, max: 300_000 },
+  { label: 'High-End', sublabel: '₦300k - ₦500k', min: 300_000, max: 500_000 },
+  { label: 'Flagship', sublabel: '₦500k+', min: 500_000, max: 2_000_000 },
+] as const
+
+const MIN_GUIDED_BUDGET = 20_000
+
+const cleanBudgetInput = (value: string): string => value.replace(/[^\d]/g, '')
+
+const parseNairaInput = (value: string): number | null => {
+  const cleaned = cleanBudgetInput(value)
+  if (!cleaned) return null
+
+  const parsed = Number.parseInt(cleaned, 10)
+  return Number.isFinite(parsed) ? parsed : null
+}
 
 const getMatchTone = (matchPercentage: number): string => {
   if (matchPercentage >= 90) return 'Excellent match'
@@ -268,6 +289,282 @@ const SelectorCard = ({
     )}
   </Pressable>
 )
+
+const BudgetTextField = ({
+  label,
+  value,
+  placeholder,
+  onChangeText,
+}: {
+  label: string
+  value: string
+  placeholder: string
+  onChangeText: (value: string) => void
+}) => (
+  <View style={{ flex: 1, minWidth: 132, gap: theme.spacing.xs }}>
+    <Text
+      style={{
+        color: theme.colors.ink,
+        fontSize: 12,
+        fontWeight: '900',
+        letterSpacing: 0.7,
+        textTransform: 'uppercase',
+      }}
+    >
+      {label}
+    </Text>
+    <View
+      style={{
+        minHeight: 58,
+        borderRadius: theme.radii.lg,
+        borderWidth: 1,
+        borderColor: theme.colors.stroke,
+        backgroundColor: theme.colors.surface,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: theme.spacing.xs,
+        paddingHorizontal: theme.spacing.md,
+      }}
+    >
+      <Text style={{ color: theme.colors.inkMuted, fontSize: 16, fontWeight: '800' }}>
+        ₦
+      </Text>
+      <TextInput
+        value={value}
+        onChangeText={(nextValue) => onChangeText(cleanBudgetInput(nextValue))}
+        placeholder={placeholder}
+        placeholderTextColor={theme.colors.inkMuted}
+        keyboardType="number-pad"
+        inputMode="numeric"
+        style={{
+          flex: 1,
+          color: theme.colors.ink,
+          fontSize: 17,
+          fontWeight: '700',
+          paddingVertical: 0,
+        }}
+      />
+    </View>
+  </View>
+)
+
+const GuidedBudgetStep = ({
+  assistant,
+}: {
+  assistant: Pick<ReturnType<typeof useAssistant>, 'os_type' | 'selectBudget' | 'setBudgetMin'>
+}) => {
+  const [mode, setMode] = useState<GuidedBudgetMode>('tier')
+  const [selectedTierIndex, setSelectedTierIndex] = useState<number | null>(null)
+  const [exactAmount, setExactAmount] = useState('')
+  const [rangeMin, setRangeMin] = useState('')
+  const [rangeMax, setRangeMax] = useState('')
+  const [validationMessage, setValidationMessage] = useState<string | null>(null)
+
+  const parsedExactAmount = parseNairaInput(exactAmount)
+  const parsedRangeMin = parseNairaInput(rangeMin)
+  const parsedRangeMax = parseNairaInput(rangeMax)
+  const selectedTier =
+    selectedTierIndex === null ? null : GUIDED_BUDGET_TIERS[selectedTierIndex] ?? null
+
+  const hasValidExact = parsedExactAmount !== null && parsedExactAmount >= MIN_GUIDED_BUDGET
+  const hasValidRange =
+    parsedRangeMax !== null &&
+    parsedRangeMax >= MIN_GUIDED_BUDGET &&
+    (parsedRangeMin === null || parsedRangeMin < parsedRangeMax)
+  const canContinue =
+    (mode === 'tier' && selectedTier !== null) ||
+    (mode === 'exact' && hasValidExact) ||
+    (mode === 'range' && hasValidRange)
+
+  const handleTierPress = (index: number): void => {
+    setMode('tier')
+    setSelectedTierIndex(index)
+    setValidationMessage(null)
+  }
+
+  const handleExactChange = (value: string): void => {
+    setMode('exact')
+    setSelectedTierIndex(null)
+    setExactAmount(value)
+    setValidationMessage(null)
+  }
+
+  const handleRangeMinChange = (value: string): void => {
+    setMode('range')
+    setSelectedTierIndex(null)
+    setRangeMin(value)
+    setValidationMessage(null)
+  }
+
+  const handleRangeMaxChange = (value: string): void => {
+    setMode('range')
+    setSelectedTierIndex(null)
+    setRangeMax(value)
+    setValidationMessage(null)
+  }
+
+  const handleContinue = (): void => {
+    if (mode === 'tier') {
+      if (!selectedTier) {
+        setValidationMessage('Pick a budget tier or enter your own amount.')
+        return
+      }
+
+      assistant.setBudgetMin(selectedTier.min)
+      assistant.selectBudget(selectedTier.max)
+      return
+    }
+
+    if (mode === 'exact') {
+      if (!hasValidExact || parsedExactAmount === null) {
+        setValidationMessage(`Enter at least ${formatFullNaira(MIN_GUIDED_BUDGET)} so Decide can find realistic options.`)
+        return
+      }
+
+      assistant.setBudgetMin(undefined)
+      assistant.selectBudget(parsedExactAmount)
+      return
+    }
+
+    if (!hasValidRange || parsedRangeMax === null) {
+      setValidationMessage('Enter a valid range where "Up to" is higher than "At least".')
+      return
+    }
+
+    assistant.setBudgetMin(parsedRangeMin ?? undefined)
+    assistant.selectBudget(parsedRangeMax)
+  }
+
+  return (
+    <View style={{ gap: theme.spacing.lg }}>
+      <View style={{ gap: theme.spacing.sm }}>
+        <SectionEyebrow>Quick pick</SectionEyebrow>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+          {GUIDED_BUDGET_TIERS.map((tier, index) => {
+            const active = mode === 'tier' && selectedTierIndex === index
+
+            return (
+              <Pressable
+                key={tier.label}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => handleTierPress(index)}
+                style={{ flexGrow: 1, flexBasis: 92 }}
+              >
+                {({ pressed }) => (
+                  <View
+                    style={{
+                      minHeight: 94,
+                      borderRadius: theme.radii.xl,
+                      borderWidth: 1,
+                      borderColor: active ? theme.colors.accentBrand : theme.colors.stroke,
+                      backgroundColor: active ? theme.colors.accentSubtle : theme.colors.surface,
+                      paddingHorizontal: theme.spacing.sm,
+                      paddingVertical: theme.spacing.md,
+                      justifyContent: 'center',
+                      opacity: pressed ? 0.92 : 1,
+                    }}
+                  >
+                    <Text style={{ color: theme.colors.ink, fontSize: 14, fontWeight: '900' }}>
+                      {tier.label}
+                    </Text>
+                    <Text
+                      style={{
+                        color: active ? theme.colors.accentBrand : theme.colors.inkMuted,
+                        fontSize: 12,
+                        lineHeight: 16,
+                        marginTop: 2,
+                      }}
+                    >
+                      {tier.sublabel}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+            )
+          })}
+        </View>
+      </View>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+        <View style={{ flex: 1, height: 1, backgroundColor: theme.colors.stroke }} />
+        <Text style={{ color: theme.colors.inkMuted, fontSize: 13, fontWeight: '700' }}>
+          or enter exact amount
+        </Text>
+        <View style={{ flex: 1, height: 1, backgroundColor: theme.colors.stroke }} />
+      </View>
+
+      <SurfaceCard
+        style={{
+          borderColor: mode === 'exact' ? theme.colors.accentBrand : theme.colors.stroke,
+          backgroundColor: mode === 'exact' ? theme.colors.accentSubtle : theme.colors.surface,
+        }}
+      >
+        <BudgetTextField
+          label="I want to spend"
+          value={exactAmount}
+          placeholder="e.g. 87,000"
+          onChangeText={handleExactChange}
+        />
+      </SurfaceCard>
+
+      <SurfaceCard
+        style={{
+          gap: theme.spacing.md,
+          borderColor: mode === 'range' ? theme.colors.accentBrand : theme.colors.stroke,
+          backgroundColor: mode === 'range' ? theme.colors.accentSubtle : theme.colors.surface,
+        }}
+      >
+        <Text
+          style={{
+            color: theme.colors.ink,
+            fontSize: 12,
+            fontWeight: '900',
+            letterSpacing: 0.7,
+            textTransform: 'uppercase',
+          }}
+        >
+          Or set a range
+        </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+          <BudgetTextField
+            label="At least"
+            value={rangeMin}
+            placeholder="e.g. 80,000"
+            onChangeText={handleRangeMinChange}
+          />
+          <BudgetTextField
+            label="Up to"
+            value={rangeMax}
+            placeholder="e.g. 150,000"
+            onChangeText={handleRangeMaxChange}
+          />
+        </View>
+      </SurfaceCard>
+
+      {assistant.os_type === 'ios' ? (
+        <SurfaceCard style={{ backgroundColor: theme.colors.surfaceHigh, gap: theme.spacing.xs }}>
+          <Text style={{ color: theme.colors.ink, fontSize: 14, fontWeight: '800' }}>
+            iPhone buying note
+          </Text>
+          <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+            Decide will still check Nigerian-market risk, used-import reality, and current tracked prices before ranking options.
+          </Text>
+        </SurfaceCard>
+      ) : null}
+
+      {validationMessage ? (
+        <Text style={{ color: theme.colors.error, fontSize: 13, lineHeight: 19 }}>
+          {validationMessage}
+        </Text>
+      ) : null}
+
+      <AppButton fullWidth disabled={!canContinue} onPress={handleContinue}>
+        Continue
+      </AppButton>
+    </View>
+  )
+}
 
 const DetailList = ({
   title,
@@ -802,6 +1099,11 @@ const RecommendationCard = ({
 
         <DetailList title="Why it works for you" items={phone.reasons} />
         <DetailList title="Before you buy" items={phone.tradeoffs} />
+        <MustCheckPanel
+          osType={phone.os_type}
+          brandName={phone.brand_name}
+          phoneName={phone.name}
+        />
         <StorePricePanel prices={phone.prices} />
 
         <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
@@ -944,8 +1246,67 @@ const getComparePhoneFromAgentItem = (phone: AgentPresentationPhoneItem) => ({
   os_type: 'android' as const,
 })
 
+const getPayloadString = (
+  payload: AgentPresentationAction['payload'] | undefined,
+  key: string
+) => {
+  const value = payload?.[key]
+  return typeof value === 'string' && value.trim().length > 0 ? value : null
+}
+
+const getActionTone = (
+  type: AgentPresentationAction['type']
+): 'primary' | 'secondary' | 'ghost' => {
+  if (type === 'view_phone' || type === 'compare_phone') return 'primary'
+  if (type === 'analyze_phone' || type === 'check_price') return 'secondary'
+  return 'ghost'
+}
+
+const getActionHint = (type: AgentPresentationAction['type']) => {
+  if (type === 'view_phone') return 'Open the phone page'
+  if (type === 'compare_phone') return 'Open this comparison'
+  if (type === 'analyze_phone') return 'Run an Advisor analysis'
+  if (type === 'check_price') return 'Check tracked prices'
+  return 'Browse more options'
+}
+
 const AgentActionList = ({ actions }: { actions: AgentPresentationAction[] }) => {
+  const setComparePhones = useCompareStore((state) => state.setPhones)
+
   if (actions.length === 0) return null
+
+  const handleActionPress = (action: AgentPresentationAction) => {
+    const slug = getPayloadString(action.payload, 'slug')
+    const slugA = getPayloadString(action.payload, 'slug_a')
+    const slugB = getPayloadString(action.payload, 'slug_b')
+
+    if (action.type === 'compare_phone' && slugA && slugB) {
+      setComparePhones([null, null])
+      router.push({
+        pathname: '/compare',
+        params: { slug_a: slugA, slug_b: slugB },
+      })
+      return
+    }
+
+    if ((action.type === 'view_phone' || action.type === 'check_price') && slug) {
+      router.push({
+        pathname: '/phones/[slug]',
+        params: { slug },
+      })
+      return
+    }
+
+    if (action.type === 'analyze_phone' && slug) {
+      router.push({
+        pathname: '/analyze',
+        params: { phone_slug: slug },
+      })
+      return
+    }
+
+    router.push('/phones')
+  }
 
   return (
     <SurfaceCard style={{ gap: theme.spacing.sm }}>
@@ -955,38 +1316,45 @@ const AgentActionList = ({ actions }: { actions: AgentPresentationAction[] }) =>
         subtitle="These are the most useful follow-up moves from this answer."
       />
       {actions.map((action, index) => (
-        <View
+        <Pressable
           key={`${action.type}-${action.label}`}
+          onPress={() => handleActionPress(action)}
           style={{
-            flexDirection: 'row',
-            alignItems: 'flex-start',
-            gap: theme.spacing.sm,
-            paddingVertical: index === 0 ? 0 : theme.spacing.xs,
+            paddingTop: index === 0 ? 0 : theme.spacing.sm,
             borderTopWidth: index === 0 ? 0 : 1,
             borderTopColor: theme.colors.stroke,
           }}
         >
-          <View
-            style={{
-              width: 22,
-              height: 22,
-              borderRadius: theme.radii.pill,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: theme.colors.accentSubtle,
-              borderWidth: 1,
-              borderColor: '#99F6E4',
-              marginTop: 1,
-            }}
-          >
-            <Text style={{ color: theme.colors.accentBrand, fontSize: 11, fontWeight: '800' }}>
-              {index + 1}
-            </Text>
-          </View>
-          <Text style={{ flex: 1, color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
-            {action.label}
-          </Text>
-        </View>
+          {({ pressed }) => (
+            <View
+              style={{
+                gap: theme.spacing.xs,
+                padding: theme.spacing.sm,
+                borderRadius: theme.radii.lg,
+                borderWidth: 1,
+                borderColor: pressed ? theme.colors.accentBrand : theme.colors.stroke,
+                backgroundColor: pressed ? theme.colors.accentSubtle : theme.colors.surfaceHigh,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: theme.spacing.sm,
+                }}
+              >
+                <Text style={{ flex: 1, color: theme.colors.ink, fontSize: 13, fontWeight: '800' }}>
+                  {action.label}
+                </Text>
+                <InlinePill label={getActionTone(action.type) === 'primary' ? 'Open' : 'Go'} tone="accent" />
+              </View>
+              <Text style={{ color: theme.colors.inkSoft, fontSize: 12, lineHeight: 18 }}>
+                {getActionHint(action.type)}
+              </Text>
+            </View>
+          )}
+        </Pressable>
       ))}
     </SurfaceCard>
   )
@@ -1082,15 +1450,69 @@ const AgentPhoneCard = ({
 
 const AgentComparisonCard = ({
   rows,
+  subjects,
 }: {
   rows: NonNullable<AgentPresentation['comparison_rows']>
-}) => (
+  subjects?: AgentPresentation['comparison_subjects']
+}) => {
+  const safeSubjects = Array.isArray(subjects) ? subjects : []
+  const phoneA = safeSubjects.find((subject) => subject.side === 'a')
+  const phoneB = safeSubjects.find((subject) => subject.side === 'b')
+  const getWinnerLabel = (winner: 'a' | 'b' | 'tie' | null) => {
+    if (winner === 'a') return phoneA?.name ?? 'Phone A'
+    if (winner === 'b') return phoneB?.name ?? 'Phone B'
+    if (winner === 'tie') return 'Tie'
+    return null
+  }
+
+  return (
   <SurfaceCard style={{ gap: theme.spacing.sm }}>
     <SectionHeading
       eyebrow="Comparison details"
       title="Where each phone leads"
       subtitle="This keeps the comparison grounded in the specific metrics Decide checked."
     />
+    {phoneA || phoneB ? (
+      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+        {[phoneA, phoneB].map((subject, index) => (
+          <View
+            key={subject?.side ?? index}
+            style={{
+              flex: 1,
+              gap: 4,
+              padding: theme.spacing.sm,
+              borderRadius: theme.radii.lg,
+              borderWidth: 1,
+              borderColor: theme.colors.stroke,
+              backgroundColor: theme.colors.surfaceHigh,
+            }}
+          >
+            <Text
+              style={{
+                color: theme.colors.inkMuted,
+                fontSize: 11,
+                fontWeight: '800',
+                textTransform: 'uppercase',
+              }}
+            >
+              Phone {index === 0 ? 'A' : 'B'}
+            </Text>
+            <Text style={{ color: theme.colors.ink, fontSize: 13, fontWeight: '800' }}>
+              {subject?.name ?? `Phone ${index === 0 ? 'A' : 'B'}`}
+            </Text>
+            {subject?.variant_label ? (
+              <Text style={{ color: theme.colors.inkSoft, fontSize: 12, lineHeight: 18 }}>
+                {subject.variant_label}
+              </Text>
+            ) : (
+              <Text style={{ color: theme.colors.inkMuted, fontSize: 12, lineHeight: 18 }}>
+                Exact tracked config not supplied
+              </Text>
+            )}
+          </View>
+        ))}
+      </View>
+    ) : null}
     {rows.map((row) => (
       <View
         key={row.label}
@@ -1119,7 +1541,7 @@ const AgentComparisonCard = ({
           </Text>
           {row.winner ? (
             <InlinePill
-              label={row.winner === 'a' ? 'Phone A' : row.winner === 'b' ? 'Phone B' : 'Tie'}
+              label={getWinnerLabel(row.winner) ?? 'Tie'}
               tone={row.winner === 'tie' ? 'muted' : 'accent'}
             />
           ) : null}
@@ -1179,7 +1601,8 @@ const AgentComparisonCard = ({
       </View>
     ))}
   </SurfaceCard>
-)
+  )
+}
 
 const verdictToneToPill = (
   tone: NonNullable<AgentPresentation['verdict']>['tone']
@@ -1192,8 +1615,12 @@ export const AdvisorParityContent = () => {
   const [mode, setMode] = useState<AssistantMode>('guided')
   const [message, setMessage] = useState('')
   const agentMutation = useMutation({ mutationFn: decide })
+  const androidBrandsQuery = useQuery({
+    queryKey: ['assistant-android-brands'],
+    queryFn: () => getBrands('android'),
+    staleTime: 5 * 60 * 1000,
+  })
   const assistant = useAssistant()
-  const user = useAuthStore((state) => state.user)
 
   useEffect(() => {
     if (requestedMode === 'agent') {
@@ -1231,81 +1658,16 @@ export const AdvisorParityContent = () => {
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
   const isCompact = width < 768
-  const shortcutGridGap = theme.spacing.sm
   const contentWidth = Math.min(width, 720) - theme.spacing.lg * 2
-  const shortcutSectionInnerWidth = contentWidth - theme.spacing.md * 2
-  const estimatedShortcutColumnWidth = Math.floor(
-    (shortcutSectionInnerWidth - shortcutGridGap) / 2
-  )
-  const allowTwoColumnShortcuts = estimatedShortcutColumnWidth >= 132
-  const homeShortcuts = [
-    {
-      key: 'brands',
-      eyebrow: 'Brands',
-      badgeLabel: 'B',
-      title: 'Browse brands',
-      description: 'Start with a maker first.',
-      actionLabel: 'Explore',
-      tone: 'brands' as const,
-      onPress: () => router.push('/brands'),
-    },
-    {
-      key: 'saved',
-      eyebrow: 'Saved',
-      badgeLabel: 'S',
-      title: 'Saved phones',
-      description: user
-        ? 'Return to your shortlist.'
-        : 'Sign in to keep a shortlist.',
-      actionLabel: user ? 'Open' : 'Sign in',
-      tone: 'saved' as const,
-      onPress: () =>
-        user
-          ? router.push('/saved')
-          : router.push('/login?redirectTo=%2Fsaved'),
-    },
-    {
-      key: 'alerts',
-      eyebrow: 'Alerts',
-      badgeLabel: 'A',
-      title: 'Price alerts',
-      description: user
-        ? 'Manage tracked price drops.'
-        : 'Sign in to track price drops.',
-      actionLabel: user ? 'Manage' : 'Sign in',
-      tone: 'alerts' as const,
-      onPress: () =>
-        user
-          ? router.push('/alerts')
-          : router.push('/login?redirectTo=%2Falerts'),
-    },
-    {
-      key: 'account',
-      eyebrow: user ? 'Account' : 'Access',
-      badgeLabel: user ? 'ME' : 'IN',
-      title: user ? 'My account' : 'Sign in',
-      description: user
-        ? 'Profile, security, and sessions.'
-        : 'Open your Decide account.',
-      actionLabel: user ? 'Open' : 'Continue',
-      tone: 'account' as const,
-      onPress: () =>
-        user
-          ? router.push('/account')
-          : router.push('/login?redirectTo=%2Faccount'),
-    },
-  ]
-  const shortcutRows = allowTwoColumnShortcuts
-    ? homeShortcuts.reduce<typeof homeShortcuts[number][][]>((rows, shortcut, index) => {
-        if (index % 2 === 0) {
-          rows.push([shortcut])
-        } else {
-          rows[rows.length - 1]?.push(shortcut)
-        }
+  const guidedAndroidBrands = useMemo(() => {
+    const catalogBrands =
+      androidBrandsQuery.data
+        ?.filter((brand) => brand.is_active)
+        .map((brand) => ({ slug: brand.slug, label: brand.name }))
+        .sort((brandA, brandB) => brandA.label.localeCompare(brandB.label)) ?? []
 
-        return rows
-      }, [])
-    : homeShortcuts.map((shortcut) => [shortcut])
+    return catalogBrands.length > 0 ? catalogBrands : ANDROID_BRANDS
+  }, [androidBrandsQuery.data])
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: theme.colors.canvas }}>
@@ -1369,7 +1731,7 @@ export const AdvisorParityContent = () => {
         style={{ flex: 1 }}
         contentContainerStyle={{
           flexGrow: 1,
-          paddingBottom: theme.spacing.xxl * 3 + insets.bottom,
+          paddingBottom: theme.spacing.md + insets.bottom,
         }}
       >
         <View
@@ -1503,8 +1865,8 @@ export const AdvisorParityContent = () => {
                   <SurfaceCard style={{ gap: theme.spacing.sm }}>
                     <View
                       style={{
-                        flexDirection: 'row',
-                        alignItems: 'flex-start',
+                        flexDirection: width < 390 ? 'column' : 'row',
+                        alignItems: width < 390 ? 'stretch' : 'flex-start',
                         justifyContent: 'space-between',
                         gap: theme.spacing.sm,
                       }}
@@ -1528,10 +1890,12 @@ export const AdvisorParityContent = () => {
                         </Text>
                       </View>
                       {agentPresentation.verdict ? (
-                        <InlinePill
-                          label={agentPresentation.verdict.headline}
-                          tone={verdictToneToPill(agentPresentation.verdict.tone)}
-                        />
+                        <View style={{ alignSelf: width < 390 ? 'flex-start' : 'auto' }}>
+                          <InlinePill
+                            label={agentPresentation.verdict.headline}
+                            tone={verdictToneToPill(agentPresentation.verdict.tone)}
+                          />
+                        </View>
                       ) : null}
                     </View>
                     {agentPresentation.breakdown ? (
@@ -1668,7 +2032,10 @@ export const AdvisorParityContent = () => {
                   ) : null}
 
                   {agentPresentation.comparison_rows && agentPresentation.comparison_rows.length > 0 ? (
-                    <AgentComparisonCard rows={agentPresentation.comparison_rows} />
+                    <AgentComparisonCard
+                      rows={agentPresentation.comparison_rows}
+                      subjects={agentPresentation.comparison_subjects}
+                    />
                   ) : null}
 
                   <AgentActionList actions={agentPresentation.actions} />
@@ -1737,49 +2104,45 @@ export const AdvisorParityContent = () => {
                     </Text>
                   </SurfaceCard>
 
-                  <SurfaceCard style={{ gap: theme.spacing.md }}>
+                  <SurfaceCard
+                    style={{
+                      gap: theme.spacing.sm,
+                      borderColor: '#99F6E4',
+                      backgroundColor: theme.colors.accentSubtle,
+                    }}
+                  >
                     <SectionHeading
-                      eyebrow="Quick access"
-                      title="More ways to use Decide"
-                      subtitle="Open brands, saved phones, alerts, and account tools right from the home hub."
+                      eyebrow="Already have a phone?"
+                      title="Use Analyze for a direct verdict"
+                      subtitle="Search one model, enter your budget and use case, then let Decide tell you whether it is a good buy, a risky buy, or whether a better alternative makes more sense."
                     />
-
-                    <View style={{ gap: shortcutGridGap }}>
-                      {shortcutRows.map((shortcutRow) => (
-                        <View
-                          key={shortcutRow.map((shortcut) => shortcut.key).join('-')}
-                          style={{
-                            flexDirection: allowTwoColumnShortcuts ? 'row' : 'column',
-                            alignItems: 'stretch',
-                            gap: shortcutGridGap,
-                          }}
-                        >
-                          {shortcutRow.map((shortcut) => (
-                            <HomeShortcutCard
-                              key={shortcut.key}
-                              compact={allowTwoColumnShortcuts}
-                              eyebrow={shortcut.eyebrow}
-                              badgeLabel={shortcut.badgeLabel}
-                              title={shortcut.title}
-                              description={shortcut.description}
-                              actionLabel={shortcut.actionLabel}
-                              tone={shortcut.tone}
-                              onPress={shortcut.onPress}
-                            />
-                          ))}
-                          {allowTwoColumnShortcuts && shortcutRow.length === 1 ? (
-                            <View style={{ flex: 1 }} />
-                          ) : null}
-                        </View>
+                    <View style={{ gap: theme.spacing.xs }}>
+                      {[
+                        'Buy, wait, or avoid guidance for one phone.',
+                        'Budget fit, ownership risk, and better alternatives.',
+                        'Useful when you already have a model in mind.',
+                      ].map((item) => (
+                        <Text key={item} style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+                          - {item}
+                        </Text>
                       ))}
                     </View>
+                    <AppButton onPress={() => router.push('/analyze')}>
+                      Analyze a phone
+                    </AppButton>
                   </SurfaceCard>
+
                 </View>
               ) : null}
 
               {assistant.currentStep === 'brand' ? (
                 <View style={{ gap: theme.spacing.sm }}>
-                  {ANDROID_BRANDS.map((brand) => (
+                  {androidBrandsQuery.isError ? (
+                    <Text style={{ color: theme.colors.inkMuted, fontSize: 12, lineHeight: 18 }}>
+                      Using the offline brand list because live catalog brands could not be loaded.
+                    </Text>
+                  ) : null}
+                  {guidedAndroidBrands.map((brand) => (
                     <SelectorCard
                       key={brand.slug}
                       icon={brand.label.slice(0, 1)}
@@ -1798,17 +2161,7 @@ export const AdvisorParityContent = () => {
               ) : null}
 
               {assistant.currentStep === 'budget' ? (
-                <View style={{ gap: theme.spacing.sm }}>
-                  {BUDGET_TIERS.map((tier) => (
-                    <SelectorCard
-                      key={tier.label}
-                      icon={tier.range}
-                      label={tier.label}
-                      description={`${tier.range} - ${tier.description}`}
-                      onPress={() => assistant.selectBudget(tier.max)}
-                    />
-                  ))}
-                </View>
+                <GuidedBudgetStep assistant={assistant} />
               ) : null}
 
               {assistant.currentStep === 'usage' ? (
