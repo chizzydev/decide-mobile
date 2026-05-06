@@ -6,6 +6,13 @@ import { env } from '@/config/env'
 import { theme } from '@/constants/theme'
 
 const websiteUrl = env.webAppBaseUrl || 'https://decide.com.ng'
+
+const socialLinks = [
+  { label: 'X', url: env.socialXUrl },
+  { label: 'WhatsApp', url: env.socialWhatsAppUrl },
+  { label: 'Facebook', url: env.socialFacebookUrl },
+].filter((link) => Boolean(link.url))
+
 const FooterLink = ({
   label,
   onPress,
@@ -38,6 +45,25 @@ const LegalLink = ({ label, onPress }: { label: string; onPress: () => void }) =
     })}
   >
     <Text style={{ color: '#7186A4', fontSize: 12, fontWeight: '700' }}>{label}</Text>
+  </Pressable>
+)
+
+const SocialLink = ({ label, url }: { label: string; url: string }) => (
+  <Pressable
+    accessibilityRole="link"
+    accessibilityLabel={`Open Decide on ${label}`}
+    onPress={() => void Linking.openURL(url)}
+    style={({ pressed }) => ({
+      opacity: pressed ? 0.75 : 1,
+      minHeight: 36,
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: 'rgba(169, 190, 216, 0.18)',
+      borderRadius: 8,
+      paddingHorizontal: theme.spacing.sm,
+    })}
+  >
+    <Text style={{ color: '#D9E6F7', fontSize: 12, fontWeight: '900' }}>{label}</Text>
   </Pressable>
 )
 
@@ -85,6 +111,13 @@ export const AppFooter = () => {
               Prices can move after publication. Always verify seller, variant, condition,
               warranty, IMEI, and final handoff before paying.
             </Text>
+            {socialLinks.length > 0 ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+                {socialLinks.map((link) => (
+                  <SocialLink key={link.label} label={link.label} url={link.url} />
+                ))}
+              </View>
+            ) : null}
           </View>
 
           <View style={{ flex: 1, flexDirection: 'row', gap: theme.spacing.xl }}>

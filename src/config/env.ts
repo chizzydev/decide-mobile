@@ -8,4 +8,10 @@ export const env = {
     process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || '',
   webAppBaseUrl:
     process.env.EXPO_PUBLIC_WEB_APP_URL?.trim().replace(/\/+$/, '') || '',
+  socialXUrl:
+    process.env.EXPO_PUBLIC_SOCIAL_X_URL?.trim() || '',
+  socialWhatsAppUrl:
+    process.env.EXPO_PUBLIC_SOCIAL_WHATSAPP_URL?.trim() || '',
+  socialFacebookUrl:
+    process.env.EXPO_PUBLIC_SOCIAL_FACEBOOK_URL?.trim() || '',
 }
