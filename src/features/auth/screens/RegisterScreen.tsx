@@ -25,7 +25,10 @@ export const RegisterScreen = () => {
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
   const redirectTo = getPostAuthRedirect(params.redirectTo)
   const googleAuthState = getNativeGoogleAuthState()
 
@@ -40,7 +43,11 @@ export const RegisterScreen = () => {
 
   const registerMutation = useMutation({
     mutationFn: register,
-    onSuccess: completeSession,
+    onSuccess: () => {
+      router.replace(
+        `/login?registered=1&email=${encodeURIComponent(email)}&redirectTo=${encodeURIComponent(redirectTo)}` as Href
+      )
+    },
   })
 
   const googleMutation = useMutation({
@@ -124,22 +131,49 @@ export const RegisterScreen = () => {
             }
           />
 
-          {registerMutation.isError || googleMutation.isError ? (
+          <AuthField
+            label="Confirm password"
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            secureTextEntry={!showConfirmPassword}
+            autoComplete="new-password"
+            placeholder="Type it again"
+            rightAccessory={
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setShowConfirmPassword((current) => !current)}
+                hitSlop={8}
+              >
+                <Text style={{ fontSize: 12, color: theme.colors.accent, fontWeight: '600' }}>
+                  {showConfirmPassword ? 'Hide' : 'Show'}
+                </Text>
+              </Pressable>
+            }
+          />
+
+          {formError || registerMutation.isError || googleMutation.isError ? (
             <Text style={{ fontSize: 14, color: theme.colors.error }}>
-              {((googleMutation.error ?? registerMutation.error) as Error).message}
+              {formError ?? ((googleMutation.error ?? registerMutation.error) as Error).message}
             </Text>
           ) : null}
 
           <AuthPrimaryButton
             label={registerMutation.isPending ? 'Creating account...' : 'Create account'}
             disabled={registerMutation.isPending}
-            onPress={() =>
+            onPress={() => {
+              setFormError(null)
+
+              if (password !== confirmPassword) {
+                setFormError('The two passwords do not match.')
+                return
+              }
+
               registerMutation.mutate({
                 email,
                 password,
                 display_name: displayName.trim() || undefined,
               })
-            }
+            }}
           />
         </View>
       </AuthCard>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Href, Link, router, useLocalSearchParams } from 'expo-router'
-import { Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 
 import { login, loginWithGoogle } from '@/api/auth'
 import { MOBILE_CAPABILITIES } from '@/config/mobileCapabilities'
@@ -20,10 +20,17 @@ import { getPostAuthRedirect } from '@/features/auth/utils/redirect'
 import { useAuthStore } from '@/store/auth-store'
 
 export const LoginScreen = () => {
-  const params = useLocalSearchParams<{ redirectTo?: string | string[] }>()
+  const params = useLocalSearchParams<{
+    redirectTo?: string | string[]
+    registered?: string | string[]
+    email?: string | string[]
+  }>()
   const setSession = useAuthStore((state) => state.setSession)
-  const [email, setEmail] = useState('')
+  const initialEmail = Array.isArray(params.email) ? params.email[0] : params.email
+  const registered = (Array.isArray(params.registered) ? params.registered[0] : params.registered) === '1'
+  const [email, setEmail] = useState(initialEmail ?? '')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const redirectTo = getPostAuthRedirect(params.redirectTo)
   const googleAuthState = getNativeGoogleAuthState()
 
@@ -66,6 +73,22 @@ export const LoginScreen = () => {
       }
     >
       <AuthCard>
+        {registered ? (
+          <View
+            style={{
+              borderWidth: 1,
+              borderColor: '#BBF7D0',
+              backgroundColor: '#F0FDF4',
+              borderRadius: theme.radii.sm,
+              padding: theme.spacing.sm,
+            }}
+          >
+            <Text style={{ fontSize: 14, color: '#166534' }}>
+              Account created. Sign in to continue.
+            </Text>
+          </View>
+        ) : null}
+
         <GoogleContinueButton
           disabled={!googleAuthState.canAttempt || googleMutation.isPending}
           loading={googleMutation.isPending}
@@ -98,15 +121,25 @@ export const LoginScreen = () => {
             label="Password"
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
+            secureTextEntry={!showPassword}
             autoComplete="password"
             placeholder="Password"
             rightAccessory={
-              <Link href="/forgot-password" style={{ fontSize: 12, color: theme.colors.accent }}>
-                Forgot password?
-              </Link>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setShowPassword((current) => !current)}
+                hitSlop={8}
+              >
+                <Text style={{ fontSize: 12, color: theme.colors.accent, fontWeight: '600' }}>
+                  {showPassword ? 'Hide' : 'Show'}
+                </Text>
+              </Pressable>
             }
           />
+
+          <Link href="/forgot-password" style={{ fontSize: 12, color: theme.colors.accent }}>
+            Forgot password?
+          </Link>
 
           {loginMutation.isError || googleMutation.isError ? (
             <Text style={{ fontSize: 14, color: theme.colors.error }}>
