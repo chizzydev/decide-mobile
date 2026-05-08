@@ -1,0 +1,8 @@
+node_modules
+.expo
+.git
+android/.gradle
+android/.kotlin
+android/app/build
+android/build
+android/app/.cxx

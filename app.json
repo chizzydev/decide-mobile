@@ -18,6 +18,12 @@
       "adaptiveIcon": {
         "backgroundColor": "#F4F1EA"
       }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "6a742a8b-7728-4a92-881c-dc525630861a"
+      }
     }
   }
 }
