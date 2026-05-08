@@ -9,6 +9,7 @@ import { PhoneThumbnail } from '@/components/phone/PhoneThumbnail'
 import { ScoreBarGroup } from '@/components/phone/ScoreBarGroup'
 import { AppScreen } from '@/components/screen/AppScreen'
 import { AppButton } from '@/components/ui/AppButton'
+import { env } from '@/config/env'
 import { InlinePill } from '@/components/ui/InlinePill'
 import { SurfaceCard } from '@/components/ui/SurfaceCard'
 import { STORE_LABELS } from '@/constants/assistant'
@@ -18,7 +19,7 @@ import type { CompareResult, CurrentPrice, PhoneDetail, PhoneSummary } from '@/t
 import { formatCompactNaira, formatFullNaira } from '@/utils/formatNaira'
 import { getFreshestScrapedAt, getPriceFreshness } from '@/utils/priceFreshness'
 
-const WEB_APP_URL = process.env.EXPO_PUBLIC_WEB_APP_URL ?? 'https://decide.com.ng'
+const WEB_APP_URL = env.webAppBaseUrl
 const COPY_RESET_MS = 1800
 
 const buildWebCompareUrl = (slugA: string, slugB: string) =>

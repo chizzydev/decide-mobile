@@ -1,4 +1,5 @@
 const fallbackApiBaseUrl = 'http://localhost:3001'
+const productionWebAppBaseUrl = 'https://www.decide.com.ng'
 
 export const env = {
   apiBaseUrl:
@@ -7,7 +8,8 @@ export const env = {
   googleWebClientId:
     process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || '',
   webAppBaseUrl:
-    process.env.EXPO_PUBLIC_WEB_APP_URL?.trim().replace(/\/+$/, '') || '',
+    process.env.EXPO_PUBLIC_WEB_APP_URL?.trim().replace(/\/+$/, '') ||
+    productionWebAppBaseUrl,
   socialXUrl:
     process.env.EXPO_PUBLIC_SOCIAL_X_URL?.trim() || '',
   socialWhatsAppUrl:

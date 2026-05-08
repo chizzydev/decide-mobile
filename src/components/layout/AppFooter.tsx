@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { env } from '@/config/env'
 import { theme } from '@/constants/theme'
 
-const websiteUrl = env.webAppBaseUrl || 'https://decide.com.ng'
+const websiteUrl = env.webAppBaseUrl
 
 const socialLinks = [
   { label: 'X', url: env.socialXUrl },

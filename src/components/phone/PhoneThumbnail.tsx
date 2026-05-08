@@ -11,7 +11,7 @@ interface PhoneThumbnailProps {
   featured?: boolean
 }
 
-const PRODUCTION_WEB_APP_URL = 'https://decide.com.ng'
+const PRODUCTION_WEB_APP_URL = 'https://www.decide.com.ng'
 
 const toOrigin = (value: string) => {
   try {
