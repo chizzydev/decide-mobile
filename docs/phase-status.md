@@ -101,6 +101,25 @@ With Phase 1 frozen as stable, the next production phase should focus on:
 2. website-first implementation and design hardening across mobile-web and desktop surfaces
 3. mobile adaptation only after the new backend and website truth stabilize
 
+## Mobile v1.0.1 to-do queue
+
+The current public APK can remain the `v1.0.0` launch baseline. The next mobile rebuild should carry forward website changes that now affect account-owned retention and support flows:
+
+- native sign-in gates for save/watchlist, alerts, and result history
+- post-auth return-to-origin behavior for save/watchlist/login/register flows
+- assistant results prompt to sign in or save the recommendation result
+- native result-history surface for saved recommendation snapshots
+- support/contact email visibility using `support@decide.com.ng` unless a different production email is configured
+- visible Alert Pro pricing in native alert setup and plan-status surfaces:
+  - show `N500 / 30 days` before checkout
+  - use price-aware upgrade buttons such as `Upgrade for N500`
+- tracked-price wording in native support/about/legal copy, matching web's current language and avoiding a fixed 6-hour update promise
+
+Carry-forward rule:
+
+- When a new `decide-web` change affects a mobile-owned user flow, document it in `docs/web-to-mobile-parity.md` and this `v1.0.1` queue before deciding whether it deserves an immediate mobile rebuild.
+- Website-only changes, admin changes, and API-only production configuration changes should not automatically force a new mobile build.
+
 ## Current implementation map
 
 The approved feature families now look like this:

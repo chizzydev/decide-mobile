@@ -264,3 +264,32 @@ the working rule is:
 - mobile adaptation third
 
 This means `decide-web` becomes the active source of truth for the next acquisition-facing product wave, while mobile pauses new feature expansion until the web and backend version of that truth is stable.
+
+## Mobile v1.0.1 carry-forward queue
+
+Any future `decide-web` change that affects a user-facing mobile-owned flow should be recorded here before the mobile app is rebuilt. The first post-1.0.0 parity carry-forward from web is:
+
+- Add explicit native sign-in gates for account-owned surfaces:
+  - save/watchlist
+  - price alerts
+  - result history
+- Preserve the originating native screen after login/register, matching the web callback behavior now used by save/watchlist.
+- Add the assistant result-history prompt to native recommendation results:
+  - signed-out users should be prompted to sign in/create an account before leaving the result
+  - signed-in users should be able to save a recommendation snapshot
+- Add a native result-history screen or account-section entry that shows saved recommendation snapshots.
+- Add Decide contact email visibility in native support/about/legal surfaces:
+  - default support email: `support@decide.com.ng`
+  - keep the value configurable if a native env/config layer is introduced for support contact details.
+- Make Alert Pro pricing explicit in the native alert setup and alert-plan surfaces:
+  - show `N500 / 30 days` before checkout
+  - use price-aware upgrade buttons such as `Upgrade for N500`
+  - avoid making users discover the price only after opening payment checkout.
+- Keep native price-source wording aligned with the current web copy:
+  - use tracked-price language instead of scraped-price language
+  - avoid promising a fixed 6-hour update cycle when updates may come from manual or operator-triggered checks.
+
+Build note:
+
+- These are mobile UI/app behavior changes, so they require a new APK/AAB build when implemented.
+- They do not need to delay the current `v1.0.0` APK launch unless the existing app exposes a broken account-owned flow.
