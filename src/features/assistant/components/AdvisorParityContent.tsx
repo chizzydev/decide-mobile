@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, router, useLocalSearchParams } from 'expo-router'
 import { Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -14,6 +14,7 @@ import {
 } from '@/constants/assistant'
 import { theme } from '@/constants/theme'
 import { EmptyState, ErrorState, LoadingState } from '@/components/feedback/FeedbackStates'
+import { FeedbackSheet } from '@/components/feedback/FeedbackSheet'
 import { AppWordmark } from '@/components/layout/AppWordmark'
 import { ShellAccountMenu } from '@/components/layout/ShellAccountMenu'
 import { MustCheckPanel } from '@/components/phone/MustCheckPanel'
@@ -23,7 +24,9 @@ import { AppButton } from '@/components/ui/AppButton'
 import { InlinePill } from '@/components/ui/InlinePill'
 import { SurfaceCard } from '@/components/ui/SurfaceCard'
 import { useAssistant } from '@/features/assistant/hooks/useAssistant'
+import { saveRecommendationResult } from '@/features/assistant/utils/resultHistory'
 import { useCompareStore } from '@/features/compare/state/compare-store'
+import { useAuthStore } from '@/store/auth-store'
 import type {
   AgentAmbiguousResponse,
   AgentPresentation,
@@ -1609,11 +1612,16 @@ const verdictToneToPill = (
 ): 'accent' | 'muted' => (tone === 'positive' ? 'accent' : 'muted')
 
 export const AdvisorParityContent = () => {
+  const queryClient = useQueryClient()
+  const user = useAuthStore((state) => state.user)
   const params = useLocalSearchParams<{ mode?: string; prompt?: string }>()
   const requestedMode = Array.isArray(params.mode) ? params.mode[0] : params.mode
   const requestedPrompt = Array.isArray(params.prompt) ? params.prompt[0] : params.prompt
   const [mode, setMode] = useState<AssistantMode>('guided')
   const [message, setMessage] = useState('')
+  const [historyMessage, setHistoryMessage] = useState<string | null>(null)
+  const [historySaving, setHistorySaving] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const agentMutation = useMutation({ mutationFn: decide })
   const androidBrandsQuery = useQuery({
     queryKey: ['assistant-android-brands'],
@@ -1669,6 +1677,29 @@ export const AdvisorParityContent = () => {
     return catalogBrands.length > 0 ? catalogBrands : ANDROID_BRANDS
   }, [androidBrandsQuery.data])
 
+  const saveCurrentResult = async () => {
+    if (!assistant.result) return
+
+    if (!user) {
+      router.push('/login?redirectTo=%2Fassistant' as never)
+      return
+    }
+
+    setHistorySaving(true)
+    setHistoryMessage(null)
+    try {
+      await saveRecommendationResult(user.id, assistant.result)
+      await queryClient.invalidateQueries({
+        queryKey: ['recommendation-history', user.id],
+      })
+      setHistoryMessage('Saved to result history.')
+    } catch {
+      setHistoryMessage('Could not save this result. Please try again.')
+    } finally {
+      setHistorySaving(false)
+    }
+  }
+
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: theme.colors.canvas }}>
       <View
@@ -1703,6 +1734,25 @@ export const AdvisorParityContent = () => {
               ) : (
                 <Text style={{ color: theme.colors.inkMuted, fontSize: 12 }}>{pageTitle}</Text>
               )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Send feedback"
+                onPress={() => setFeedbackOpen(true)}
+                style={({ pressed }) => ({
+                  opacity: pressed ? 0.75 : 1,
+                  borderWidth: 1,
+                  borderColor: theme.colors.stroke,
+                  borderRadius: theme.radii.md,
+                  paddingHorizontal: theme.spacing.sm,
+                  minHeight: 34,
+                  justifyContent: 'center',
+                  backgroundColor: theme.colors.surface,
+                })}
+              >
+                <Text style={{ color: theme.colors.inkSoft, fontSize: 12, fontWeight: '900' }}>
+                  Feedback
+                </Text>
+              </Pressable>
               <ShellAccountMenu />
             </View>
           </View>
@@ -2314,6 +2364,38 @@ export const AdvisorParityContent = () => {
                       <InlinePill label={assistant.result.preferences.usage_type} />
                     </View>
 
+                    <SurfaceCard
+                      style={{
+                        gap: theme.spacing.sm,
+                        backgroundColor: user ? theme.colors.accentSubtle : theme.colors.surface,
+                        borderColor: user ? '#99F6E4' : theme.colors.stroke,
+                      }}
+                    >
+                      <Text style={{ color: theme.colors.ink, fontSize: 15, fontWeight: '900' }}>
+                        {user ? 'Keep this recommendation' : 'Save this result after sign-in'}
+                      </Text>
+                      <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+                        {user
+                          ? 'Save this Advisor snapshot so you can return to the shortlist later from Result history.'
+                          : 'Sign in or create an account before leaving if you want this recommendation tied to you.'}
+                      </Text>
+                      {historyMessage ? (
+                        <Text style={{ color: historyMessage.startsWith('Saved') ? theme.colors.success : theme.colors.error, fontSize: 12, fontWeight: '800' }}>
+                          {historyMessage}
+                        </Text>
+                      ) : null}
+                      <View style={{ flexDirection: 'row', gap: theme.spacing.sm, flexWrap: 'wrap' }}>
+                        <AppButton loading={historySaving} onPress={saveCurrentResult}>
+                          {user ? 'Save result' : 'Sign in to save'}
+                        </AppButton>
+                        {user ? (
+                          <AppButton variant="ghost" onPress={() => router.push('/results' as never)}>
+                            Result history
+                          </AppButton>
+                        ) : null}
+                      </View>
+                    </SurfaceCard>
+
                     {topRecommendations.map((phone, index) => (
                       <RecommendationCard
                         key={phone.slug}
@@ -2383,6 +2465,7 @@ export const AdvisorParityContent = () => {
           )}
         </View>
       </ScrollView>
+      <FeedbackSheet visible={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </SafeAreaView>
   )
 }

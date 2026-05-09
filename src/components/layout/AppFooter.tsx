@@ -6,6 +6,7 @@ import { env } from '@/config/env'
 import { theme } from '@/constants/theme'
 
 const websiteUrl = env.webAppBaseUrl
+const supportEmail = env.supportEmail
 
 const socialLinks = [
   { label: 'X', url: env.socialXUrl },
@@ -108,9 +109,18 @@ export const AppFooter = () => {
               lifestyle with real Nigerian prices, Jiji context, alerts, and gray-market warnings.
             </Text>
             <Text style={{ color: '#7186A4', fontSize: 12, lineHeight: 19 }}>
-              Prices can move after publication. Always verify seller, variant, condition,
-              warranty, IMEI, and final handoff before paying.
+              Prices are tracked from Nigerian store listings and updated as checks are available.
+              Always verify seller, variant, condition, warranty, IMEI, and final handoff before paying.
             </Text>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`Email Decide support at ${supportEmail}`}
+              onPress={() => void Linking.openURL(`mailto:${supportEmail}`)}
+            >
+              <Text style={{ color: '#5EEAD4', fontSize: 13, fontWeight: '900' }}>
+                {supportEmail}
+              </Text>
+            </Pressable>
             {socialLinks.length > 0 ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
                 {socialLinks.map((link) => (

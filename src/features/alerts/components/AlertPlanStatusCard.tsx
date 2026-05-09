@@ -12,6 +12,8 @@ import { useAuthStore } from '@/store/auth-store'
 export const alertEntitlementQueryKey = (userId: string | null | undefined) =>
   ['alert-entitlement', userId ?? 'guest'] as const
 
+const ALERT_PRO_PRICE_LABEL = 'N500 / 30d'
+
 export const AlertPlanStatusCard = ({ compact = false }: { compact?: boolean }) => {
   const router = useRouter()
   const user = useAuthStore((state) => state.user)
@@ -52,7 +54,7 @@ export const AlertPlanStatusCard = ({ compact = false }: { compact?: boolean }) 
     ? 'Could not refresh your current alert plan. Existing alerts still remain tied to your account.'
     : isPro
       ? 'You have 10 active alerts, Smart Nearby matches, and optional Jiji marketplace leads unlocked.'
-      : 'You have 1 exact trusted-store alert. Upgrade from any alert setup to unlock Smart Nearby and Jiji leads.'
+      : `You have 1 exact trusted-store alert. Alert Pro is ${ALERT_PRO_PRICE_LABEL}; upgrade from any alert setup to unlock Smart Nearby and Jiji leads.`
 
   return (
     <SurfaceCard
@@ -70,6 +72,7 @@ export const AlertPlanStatusCard = ({ compact = false }: { compact?: boolean }) 
             tone={isPro ? 'accent' : 'muted'}
           />
         ) : null}
+        {!isPro ? <InlinePill label={`Pro ${ALERT_PRO_PRICE_LABEL}`} tone="muted" /> : null}
         {isPro ? <InlinePill label="Jiji unlocked" tone="accent" /> : null}
       </View>
       <Text style={{ color: theme.colors.ink, fontSize: compact ? 16 : 18, fontWeight: '900' }}>

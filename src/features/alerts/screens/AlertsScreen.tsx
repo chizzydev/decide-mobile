@@ -497,7 +497,7 @@ export const AlertsScreen = () => {
       title="Price alerts"
       subtitle={
         isLoggedIn
-          ? 'Free alerts watch exact trusted-store targets. Alert Pro adds Smart Nearby matches and optional Jiji leads.'
+          ? 'Free alerts watch exact trusted-store targets. Alert Pro costs N500 / 30 days and adds Smart Nearby matches plus optional Jiji leads.'
           : 'Sign in to create account-owned price alerts.'
       }
     >

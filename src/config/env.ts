@@ -16,4 +16,6 @@ export const env = {
     process.env.EXPO_PUBLIC_SOCIAL_WHATSAPP_URL?.trim() || '',
   socialFacebookUrl:
     process.env.EXPO_PUBLIC_SOCIAL_FACEBOOK_URL?.trim() || '',
+  supportEmail:
+    process.env.EXPO_PUBLIC_CONTACT_EMAIL?.trim() || 'support@decide.com.ng',
 }

@@ -103,7 +103,7 @@ With Phase 1 frozen as stable, the next production phase should focus on:
 
 ## Mobile v1.0.1 to-do queue
 
-The current public APK can remain the `v1.0.0` launch baseline. The next mobile rebuild should carry forward website changes that now affect account-owned retention and support flows:
+The current public APK can remain the `v1.0.0` launch baseline. The `v1.0.1` code now carries forward the website changes that affect account-owned retention, pricing clarity, support, and feedback flows:
 
 - native sign-in gates for save/watchlist, alerts, and result history
 - post-auth return-to-origin behavior for save/watchlist/login/register flows
@@ -114,6 +114,16 @@ The current public APK can remain the `v1.0.0` launch baseline. The next mobile 
   - show `N500 / 30 days` before checkout
   - use price-aware upgrade buttons such as `Upgrade for N500`
 - tracked-price wording in native support/about/legal copy, matching web's current language and avoiding a fixed 6-hour update promise
+- native feedback entry point aligned with the website feedback widget:
+  - anonymous by default
+  - optional contact for replies
+  - category picker for wrong price, recommendation quality, missing phone, app issues, payment/Alert Pro, and other feedback
+  - include native screen/device context with the submitted feedback
+
+Implementation status:
+
+- These items are implemented in the mobile codebase and pass `npm run typecheck`.
+- Remaining release work is to generate a new APK/AAB from the updated `dm` code when it is time to publish or upload it to `decide-web`.
 
 Carry-forward rule:
 

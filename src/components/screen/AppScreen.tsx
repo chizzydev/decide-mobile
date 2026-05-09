@@ -1,4 +1,4 @@
-import { PropsWithChildren } from 'react'
+import { PropsWithChildren, useState } from 'react'
 import { useRouter } from 'expo-router'
 import {
   Pressable,
@@ -12,6 +12,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AppFooter } from '@/components/layout/AppFooter'
+import { FeedbackSheet } from '@/components/feedback/FeedbackSheet'
 import { ShellAccountMenu } from '@/components/layout/ShellAccountMenu'
 import { theme } from '@/constants/theme'
 
@@ -35,6 +36,7 @@ export const AppScreen = ({
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
   const isCompact = width < 768
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
 
   const content = (
     <View
@@ -72,7 +74,28 @@ export const AppScreen = ({
           </Text>
         </Pressable>
 
-        <ShellAccountMenu />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send feedback"
+            onPress={() => setFeedbackOpen(true)}
+            style={({ pressed }) => ({
+              opacity: pressed ? 0.75 : 1,
+              borderWidth: 1,
+              borderColor: theme.colors.stroke,
+              borderRadius: theme.radii.md,
+              paddingHorizontal: theme.spacing.sm,
+              minHeight: 36,
+              justifyContent: 'center',
+              backgroundColor: theme.colors.surface,
+            })}
+          >
+            <Text style={{ color: theme.colors.inkSoft, fontSize: 12, fontWeight: '900' }}>
+              Feedback
+            </Text>
+          </Pressable>
+          <ShellAccountMenu />
+        </View>
       </View>
 
       <View style={{ gap: theme.spacing.xs }}>
@@ -138,6 +161,7 @@ export const AppScreen = ({
           <AppFooter />
         </View>
       )}
+      <FeedbackSheet visible={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </SafeAreaView>
   )
 }

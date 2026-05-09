@@ -5,6 +5,7 @@ import { AppButton } from '@/components/ui/AppButton'
 import { SurfaceCard } from '@/components/ui/SurfaceCard'
 import { theme } from '@/constants/theme'
 import { useRouter } from 'expo-router'
+import { env } from '@/config/env'
 
 type InfoSection = {
   title: string
@@ -70,6 +71,12 @@ const ABOUT: InfoSection[] = [
       'The recommendation layer is designed around fit, value, price timing, support, repair, resale, and risk. No sponsored ranking should override the core buying advice.',
     ],
   },
+  {
+    title: 'Contact Decide',
+    body: [
+      `For support, corrections, or product feedback, email ${env.supportEmail}.`,
+    ],
+  },
 ]
 
 const PRIVACY: InfoSection[] = [
@@ -98,6 +105,7 @@ const PRIVACY: InfoSection[] = [
     title: 'Your choices',
     body: [
       'You can remove saved phones, delete alerts, sign out, and manage account-owned activity from Decide. You can also contact support if you need help with your account or want certain information reviewed.',
+      `Support email: ${env.supportEmail}.`,
       'If you use Alert Pro, access lasts for the paid 30-day period. You can stop renewing the plan when the period ends.',
     ],
   },
@@ -141,7 +149,7 @@ const TERMS: InfoSection[] = [
   {
     title: 'Alert Pro',
     body: [
-      'Alert Pro is a 30-day subscription that unlocks higher alert limits, Smart Nearby Alerts, and optional Jiji marketplace leads. Paid access is activated only after verified payment confirmation from the payment provider.',
+      'Alert Pro is N500 for 30 days and unlocks higher alert limits, Smart Nearby Alerts, and optional Jiji marketplace leads. Paid access is activated only after verified payment confirmation from the payment provider.',
       'Decide may adjust pricing, feature limits, or availability over time. Active paid periods will keep the access granted for that period unless fraud, abuse, chargeback misuse, or technical misuse is detected.',
     ],
   },

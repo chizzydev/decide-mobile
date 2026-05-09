@@ -683,6 +683,9 @@ export const AccountScreen = () => {
               <AppButton fullWidth variant="ghost" onPress={() => router.push('/saved')}>
                 Open watchlist
               </AppButton>
+              <AppButton fullWidth variant="ghost" onPress={() => router.push('/results' as never)}>
+                Open result history
+              </AppButton>
             </View>
           </AccountSummaryCard>
 

@@ -267,7 +267,7 @@ This means `decide-web` becomes the active source of truth for the next acquisit
 
 ## Mobile v1.0.1 carry-forward queue
 
-Any future `decide-web` change that affects a user-facing mobile-owned flow should be recorded here before the mobile app is rebuilt. The first post-1.0.0 parity carry-forward from web is:
+Any future `decide-web` change that affects a user-facing mobile-owned flow should be recorded here before the mobile app is rebuilt. The first post-1.0.0 parity carry-forward from web has now been implemented in `dm` code for the next APK/AAB build:
 
 - Add explicit native sign-in gates for account-owned surfaces:
   - save/watchlist
@@ -288,8 +288,14 @@ Any future `decide-web` change that affects a user-facing mobile-owned flow shou
 - Keep native price-source wording aligned with the current web copy:
   - use tracked-price language instead of scraped-price language
   - avoid promising a fixed 6-hour update cycle when updates may come from manual or operator-triggered checks.
+- Add a native feedback entry point matching the new web feedback widget:
+  - allow anonymous feedback by default
+  - optional contact if the user wants a reply
+  - include categories such as wrong price, bad recommendation, missing phone, app issue, and payment/Alert Pro
+  - attach native screen/device context automatically when submitting.
 
 Build note:
 
-- These are mobile UI/app behavior changes, so they require a new APK/AAB build when implemented.
+- These are mobile UI/app behavior changes, so they require a new APK/AAB build before users receive them.
+- The code implementation is done and passes `npm run typecheck`; the remaining work is packaging the next Android build.
 - They do not need to delay the current `v1.0.0` APK launch unless the existing app exposes a broken account-owned flow.

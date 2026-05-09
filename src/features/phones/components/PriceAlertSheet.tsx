@@ -44,6 +44,9 @@ interface PriceAlertSheetProps {
   onSuccess?: (alert: PriceAlert) => void
 }
 
+const ALERT_PRO_PRICE_LABEL = 'N500 / 30 days'
+const ALERT_PRO_BUTTON_LABEL = 'N500'
+
 const ProToggleCard = ({
   enabled,
   disabled,
@@ -121,7 +124,7 @@ const ProToggleCard = ({
             }}
           >
             {disabled
-              ? 'Upgrade to Pro to use this'
+              ? `Upgrade for ${ALERT_PRO_BUTTON_LABEL} to use this`
               : enabled
                 ? 'Enabled - tap to turn off'
                 : 'Tap to enable'}
@@ -441,8 +444,8 @@ export const PriceAlertSheet = ({
                         Free Launch
                       </Text>
                       <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
-                        1 exact trusted-store alert. Alert Pro unlocks 10 active alerts,
-                        Smart Nearby Alerts, and Jiji marketplace leads.
+                        1 exact trusted-store alert. Alert Pro is {ALERT_PRO_PRICE_LABEL}
+                        and unlocks 10 active alerts, Smart Nearby Alerts, and Jiji marketplace leads.
                       </Text>
                     </View>
                   </View>
@@ -485,15 +488,37 @@ export const PriceAlertSheet = ({
                       <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
                         {isPro
                           ? '10 active alerts, Smart Nearby matches, and optional Jiji marketplace leads.'
-                          : '1 exact trusted-store alert. Upgrade to Alert Pro for smarter phone-buying alerts.'}
+                          : `1 exact trusted-store alert. Alert Pro is ${ALERT_PRO_PRICE_LABEL} and unlocks smarter phone-buying alerts.`}
                       </Text>
+                      {!isPro ? (
+                        <View
+                          style={{
+                            gap: 3,
+                            padding: theme.spacing.sm,
+                            borderRadius: theme.radii.md,
+                            borderWidth: 1,
+                            borderColor: '#99F6E4',
+                            backgroundColor: theme.colors.accentSubtle,
+                          }}
+                        >
+                          <Text style={{ color: theme.colors.accentBrand, fontSize: 11, fontWeight: '900', letterSpacing: 1.2, textTransform: 'uppercase' }}>
+                            Alert Pro price
+                          </Text>
+                          <Text style={{ color: theme.colors.ink, fontSize: 22, fontWeight: '900' }}>
+                            {ALERT_PRO_BUTTON_LABEL}{' '}
+                            <Text style={{ color: theme.colors.inkSoft, fontSize: 13, fontWeight: '800' }}>
+                              / 30 days
+                            </Text>
+                          </Text>
+                        </View>
+                      ) : null}
                       {!isPro ? (
                         <AppButton
                           variant="secondary"
                           loading={upgradeLoading}
                           onPress={startUpgrade}
                         >
-                          Upgrade to Pro
+                          Upgrade for {ALERT_PRO_BUTTON_LABEL}
                         </AppButton>
                       ) : null}
                       {pendingReference ? (
@@ -615,7 +640,8 @@ export const PriceAlertSheet = ({
 
                       {!isPro ? (
                         <Text style={{ color: theme.colors.inkMuted, fontSize: 12, lineHeight: 18 }}>
-                          Locked for Free Launch. Upgrade to Pro to enable Smart Nearby and Jiji.
+                          Locked for Free Launch. Upgrade for {ALERT_PRO_BUTTON_LABEL} to enable Smart Nearby and Jiji.
+                          Alert Pro lasts {ALERT_PRO_PRICE_LABEL.replace('N500 / ', '')}.
                         </Text>
                       ) : null}
                     </View>
