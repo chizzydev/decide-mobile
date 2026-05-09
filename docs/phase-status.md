@@ -9,6 +9,7 @@ This means the public-core Decide mobile experience is treated as the current st
 Shared truth note:
 
 - web/api Advisor AI Agent brand parsing now comes from active catalog brands plus a small alias layer, with Nigerian budget parsing, intent detection, RAM constraints, closest-match fallbacks, and clean ambiguity handling for analyze/compare; the mobile inheritance lane should consume this backend assistant contract rather than rebuilding separate brand/budget logic in native code
+- mobile bottom-tab parity now includes Analyze as a primary destination beside Home, Advisor, Browse, and Compare, matching the latest web mobile navigation cleanup.
 
 - web/api phone payloads now normalize older mojibake punctuation in catalog notes before rendering, so the future mobile inheritance lane should consume the cleaned payload shape rather than preserve any legacy `â€` text assumptions
 

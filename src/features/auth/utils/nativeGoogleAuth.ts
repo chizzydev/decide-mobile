@@ -25,7 +25,7 @@ const getModuleErrorMessage = (message?: string) => {
 
   const normalized = message.toLowerCase()
   if (normalized.includes('developer_error')) {
-    return 'Google sign-in reached the Android native flow, but this build is not matched in Google Cloud yet. Confirm the Android OAuth client uses package com.decide.mobile and the current debug SHA-1 for this laptop.'
+    return 'Google sign-in reached the Android native flow, but this exact APK is not matched in Google Cloud yet. Keep EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID set to the Web OAuth client ID, then confirm Google Cloud has an Android OAuth client for package com.decide.mobile and the SHA-1 used to sign this APK.'
   }
 
   if (

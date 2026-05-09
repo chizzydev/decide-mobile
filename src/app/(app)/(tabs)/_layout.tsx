@@ -52,7 +52,8 @@ export default function AppTabsLayout() {
       <Tabs.Screen
         name="analyze"
         options={{
-          href: null,
+          title: 'Analyze',
+          tabBarIcon: ({ color }) => <TabIcon name="analyze" color={color} />,
         }}
       />
       <Tabs.Screen
