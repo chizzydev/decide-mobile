@@ -297,5 +297,7 @@ Any future `decide-web` change that affects a user-facing mobile-owned flow shou
 Build note:
 
 - These are mobile UI/app behavior changes, so they require a new APK/AAB build before users receive them.
-- The code implementation is done and passes `npm run typecheck`; the remaining work is packaging the next Android build.
-- They do not need to delay the current `v1.0.0` APK launch unless the existing app exposes a broken account-owned flow.
+- The code implementation is done and passes `npm run typecheck`.
+- The next Android package should be `v1.0.1` / `versionCode` 2.
+- The `v1.0.1` APK candidate disables Android backup, keeps native tokens in `expo-secure-store`, enables release shrinking/minification, and turns off the development network inspector.
+- Once packaged, upload the new APK to `decide-web` and update any visible APK version/size copy there.

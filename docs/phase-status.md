@@ -102,9 +102,9 @@ With Phase 1 frozen as stable, the next production phase should focus on:
 2. website-first implementation and design hardening across mobile-web and desktop surfaces
 3. mobile adaptation only after the new backend and website truth stabilize
 
-## Mobile v1.0.1 to-do queue
+## Mobile v1.0.1 release candidate
 
-The current public APK can remain the `v1.0.0` launch baseline. The `v1.0.1` code now carries forward the website changes that affect account-owned retention, pricing clarity, support, and feedback flows:
+The next public APK is now prepared as `v1.0.1`. This build carries forward the website changes that affect account-owned retention, pricing clarity, support, and feedback flows:
 
 - native sign-in gates for save/watchlist, alerts, and result history
 - post-auth return-to-origin behavior for save/watchlist/login/register flows
@@ -124,7 +124,12 @@ The current public APK can remain the `v1.0.0` launch baseline. The `v1.0.1` cod
 Implementation status:
 
 - These items are implemented in the mobile codebase and pass `npm run typecheck`.
-- Remaining release work is to generate a new APK/AAB from the updated `dm` code when it is time to publish or upload it to `decide-web`.
+- Android release hardening for this APK candidate is now applied:
+  - Android backup is disabled with `allowBackup=false`.
+  - Native session tokens remain stored through `expo-secure-store`.
+  - release minification and resource shrinking are enabled.
+  - development network inspector is disabled in the production Gradle settings.
+- Remaining release work is packaging/signing the `v1.0.1` APK/AAB and replacing the downloadable APK on `decide-web`.
 
 Carry-forward rule:
 
