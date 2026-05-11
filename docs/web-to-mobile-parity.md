@@ -218,6 +218,7 @@ Current mobile inheritance progress:
 - Browse, detail, and compare now expose trusted-store freshness context so mobile does not flatten old Jumia/Slot checks into timeless prices.
 - Compare winner labels now use actual phone names instead of raw Phone A/Phone B language where the result data is available.
 - Compare now inherits the web distribution lane in native form: share comparison, share/copy the public web compare link through the native share sheet, open the public compare page, and share a compact snapshot-style summary for messaging apps.
+- Compare now carries the newer backend decision context too, so Android-vs-iPhone comparisons can show a proper context call with category strengths instead of forcing a misleading spec-only winner.
 - Watchlist now inherits the web retention hub: `/watchlist/me`, alert coverage, recent price movement, ownership signals, smart compare suggestions, and deterministic next actions.
 - My Alerts now inherits the web alert layer: alerts are shown with watchlist context, target/current gap, focused variant context, ownership-aware guidance, and smart next-alert suggestions for unprotected watched phones.
 - DM now has native decision routes for `/used/[slug]`, `/buy-now-or-wait/[slug]`, `/still-worth-it/[slug]`, and `/price-history/[slug]`.
@@ -293,11 +294,15 @@ Any future `decide-web` change that affects a user-facing mobile-owned flow shou
   - optional contact if the user wants a reply
   - include categories such as wrong price, bad recommendation, missing phone, app issue, and payment/Alert Pro
   - attach native screen/device context automatically when submitting.
+- Carry over the smarter compare decision context:
+  - show Android-vs-iPhone context calls when the result is not an honest simple winner
+  - surface category strengths for each phone
+  - use the backend summary headline/subheadline in shareable compare snapshots.
 
 Build note:
 
 - These are mobile UI/app behavior changes, so they require a new APK/AAB build before users receive them.
 - The code implementation is done and passes `npm run typecheck`.
-- The next Android package should be `v1.0.1` / `versionCode` 2.
+- The next Android package should stay user-facing `v1.0.1`; EAS remote versioning owns the internal Android `versionCode`.
 - The `v1.0.1` APK candidate disables Android backup, keeps native tokens in `expo-secure-store`, enables release shrinking/minification, and turns off the development network inspector.
 - Once packaged, upload the new APK to `decide-web` and update any visible APK version/size copy there.

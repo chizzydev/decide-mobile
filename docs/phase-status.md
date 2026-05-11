@@ -120,6 +120,7 @@ The next public APK is now prepared as `v1.0.1`. This build carries forward the 
   - optional contact for replies
   - category picker for wrong price, recommendation quality, missing phone, app issues, payment/Alert Pro, and other feedback
   - include native screen/device context with the submitted feedback
+- mobile compare now consumes the newer backend decision context, including Android-vs-iPhone context calls, category strengths, and summary copy for shareable snapshots
 
 Implementation status:
 

@@ -650,11 +650,27 @@ export interface CompareRow {
   is_priority_row: boolean
 }
 
+export type CompareDecisionMode = 'clear' | 'close' | 'cross_os_context'
+
+export interface CompareDecisionContext {
+  mode: CompareDecisionMode
+  is_cross_os: boolean
+  overall_winner: string | null
+  score_a: number
+  score_b: number
+  row_score_a: number
+  row_score_b: number
+  category_wins_a: string[]
+  category_wins_b: string[]
+  note: string | null
+}
+
 export interface CompareResult {
   phone_a: PhoneDetail
   phone_b: PhoneDetail
   rows: CompareRow[]
   overall_winner: string | null
+  decision_context: CompareDecisionContext
   summary?: {
     headline: string
     subheadline: string

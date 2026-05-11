@@ -42,7 +42,15 @@ const parseRouteNumber = (value?: string | string[]) => {
 
 type FocusedCompareVariant = NonNullable<CompareResult['focused_variants']>['phone_a']
 
+const isContextDecision = (compare: CompareResult) =>
+  compare.decision_context?.mode === 'cross_os_context' ||
+  (!compare.overall_winner && Boolean(compare.summary?.headline))
+
 const getOverallWinnerName = (compare: CompareResult) => {
+  if (isContextDecision(compare)) {
+    return compare.summary?.headline ?? 'Context call'
+  }
+
   if (isWinnerForPhone(compare.overall_winner, compare.phone_a, 'a')) return compare.phone_a.name
   if (isWinnerForPhone(compare.overall_winner, compare.phone_b, 'b')) return compare.phone_b.name
   if (compare.overall_winner === 'tie') return 'Very close'
@@ -71,6 +79,9 @@ const buildSnapshotSummary = (
   cheapestA: number | null,
   cheapestB: number | null
 ) => {
+  const contextLine = isContextDecision(compare)
+    ? compare.summary?.subheadline ?? compare.decision_context?.note
+    : null
   const priorityRows = compare.rows
     .filter((row) => row.is_priority_row)
     .slice(0, 3)
@@ -89,10 +100,11 @@ const buildSnapshotSummary = (
   return [
     `${compare.phone_a.name} vs ${compare.phone_b.name}`,
     `Overall: ${getOverallWinnerName(compare)}`,
+    contextLine,
     `${compare.phone_a.name}: ${formatFullNaira(cheapestA)}`,
     `${compare.phone_b.name}: ${formatFullNaira(cheapestB)}`,
     ...priorityRows,
-  ].join('\n')
+  ].filter(Boolean).join('\n')
 }
 
 const CompareSection = ({
@@ -325,21 +337,52 @@ const CompareSuggestionCard = ({
   </SurfaceCard>
 )
 
-const WinnerBadge = ({
-  winner,
-  phoneAName,
-  phoneBName,
-}: {
-  winner: 'a' | 'b' | 'tie' | null
-  phoneAName?: string
-  phoneBName?: string
-}) => {
-  if (!winner) return null
+const formatDecisionCategory = (value: string) =>
+  value
+    .split('_')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+
+const CategoryWinPills = ({ title, wins }: { title: string; wins: string[] }) => {
+  if (!wins.length) return null
+
+  return (
+    <View style={{ gap: theme.spacing.xs }}>
+      <Text style={{ color: theme.colors.inkSoft, fontSize: 12, fontWeight: '800' }}>
+        {title}
+      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
+        {wins.map((win) => (
+          <InlinePill key={win} label={formatDecisionCategory(win)} tone="accent" />
+        ))}
+      </View>
+    </View>
+  )
+}
+
+const WinnerBadge = ({ compare }: { compare: CompareResult }) => {
+  const winner = normalizeWinnerSide(compare.overall_winner, compare.phone_a, compare.phone_b)
+  const contextDecision = isContextDecision(compare)
+
+  if (!winner && !contextDecision) return null
+
+  const title = contextDecision
+    ? compare.summary?.headline ?? 'This is a context call'
+    : winner === 'tie'
+      ? compare.summary?.headline ?? 'Very close overall'
+      : compare.summary?.headline ??
+        `${winner === 'a' ? compare.phone_a.name : compare.phone_b.name} leads overall`
+  const description = contextDecision
+    ? compare.summary?.subheadline ??
+      compare.decision_context?.note ??
+      'Decide is balancing specs, price, ownership, software, resale, and buyer context instead of forcing a simple spec-table winner.'
+    : compare.summary?.subheadline ??
+      'Decide is comparing current prices, score breakdowns, and specification rows side by side.'
 
   return (
     <SurfaceCard
       style={{
-        gap: theme.spacing.xs,
+        gap: theme.spacing.sm,
         backgroundColor: theme.colors.accentSubtle,
         borderColor: '#99F6E4',
       }}
@@ -353,16 +396,26 @@ const WinnerBadge = ({
           textTransform: 'uppercase',
         }}
       >
-        Overall read
+        {contextDecision ? 'Context call' : 'Overall read'}
       </Text>
-      <Text style={{ color: theme.colors.ink, fontSize: 15, fontWeight: '800' }}>
-        {winner === 'tie'
-          ? 'Very close overall'
-          : `${winner === 'a' ? phoneAName ?? 'Phone A' : phoneBName ?? 'Phone B'} leads overall`}
+      <Text style={{ color: theme.colors.ink, fontSize: 16, fontWeight: '900', lineHeight: 22 }}>
+        {title}
       </Text>
       <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
-        Decide is comparing current prices, score breakdowns, and specification rows side by side.
+        {description}
       </Text>
+      {contextDecision ? (
+        <View style={{ gap: theme.spacing.sm }}>
+          <CategoryWinPills
+            title={`${compare.phone_a.name} is stronger for`}
+            wins={compare.decision_context?.category_wins_a ?? []}
+          />
+          <CategoryWinPills
+            title={`${compare.phone_b.name} is stronger for`}
+            wins={compare.decision_context?.category_wins_b ?? []}
+          />
+        </View>
+      ) : null}
     </SurfaceCard>
   )
 }
@@ -900,15 +953,7 @@ export const CompareParityContent = () => {
         </SurfaceCard>
       ) : compareQuery.data ? (
         <View style={{ gap: theme.spacing.lg }}>
-          <WinnerBadge
-            winner={normalizeWinnerSide(
-              compareQuery.data.overall_winner,
-              compareQuery.data.phone_a,
-              compareQuery.data.phone_b
-            )}
-            phoneAName={compareQuery.data.phone_a.name}
-            phoneBName={compareQuery.data.phone_b.name}
-          />
+          <WinnerBadge compare={compareQuery.data} />
 
           <CompareDistributionCard
             compare={compareQuery.data}
