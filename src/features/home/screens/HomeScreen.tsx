@@ -155,6 +155,45 @@ const START_PATHS = [
   },
 ] as const
 
+const HOW_TO_DECIDE = [
+  {
+    eyebrow: 'Home',
+    title: 'Start from the market',
+    description:
+      'Use Home for live drops, Jiji leads, and quick paths into the main tools. Tap any phone name or card when you want the full phone page.',
+  },
+  {
+    eyebrow: 'Advisor',
+    title: 'Guided first, AI when needed',
+    description:
+      'Advisor starts on Guided. Tap AI Agent if you want to ask in your own words instead.',
+  },
+  {
+    eyebrow: 'Browse',
+    title: 'Search and filter phones',
+    description:
+      'All OS means Android and iPhone. Use Brands if you already have a brand in mind, then tap a phone card to open details.',
+  },
+  {
+    eyebrow: 'Watchlist',
+    title: 'Use the heart to save phones',
+    description:
+      'Tap the heart on a phone to save it. To see saved phones, tap the round button with the first letter or letters of your name at the top, then open Watchlist.',
+  },
+  {
+    eyebrow: 'Alerts',
+    title: 'Set alerts from phone details',
+    description:
+      'Open a phone you like, scroll below the prices and market context, then tap Set alert to track a target price.',
+  },
+  {
+    eyebrow: 'Compare',
+    title: 'Compare from Browse',
+    description:
+      'Search for phones in Browse, open a phone card, then use Compare when you want a head-to-head decision.',
+  },
+] as const
+
 const HOW_IT_WORKS = [
   {
     eyebrow: 'Preferences first',
@@ -230,6 +269,52 @@ const StartPathCard = ({
     <AppButton variant={index === 0 ? 'primary' : 'ghost'} onPress={onPress}>
       {path.actionLabel}
     </AppButton>
+  </SurfaceCard>
+)
+
+const HowToDecideCard = ({
+  item,
+  index,
+}: {
+  item: (typeof HOW_TO_DECIDE)[number]
+  index: number
+}) => (
+  <SurfaceCard style={{ gap: theme.spacing.sm, backgroundColor: '#FFFFFFE6' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.md }}>
+      <View
+        style={{
+          width: 44,
+          height: 44,
+          borderRadius: 22,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: theme.colors.accentSubtle,
+        }}
+      >
+        <Text style={{ color: theme.colors.accentBrand, fontSize: 18, fontWeight: '900' }}>
+          {index + 1}
+        </Text>
+      </View>
+      <View style={{ flex: 1, gap: theme.spacing.xs }}>
+        <Text
+          style={{
+            color: theme.colors.accentBrand,
+            fontSize: 11,
+            fontWeight: '900',
+            letterSpacing: 1.6,
+            textTransform: 'uppercase',
+          }}
+        >
+          {item.eyebrow}
+        </Text>
+        <Text style={{ color: theme.colors.ink, fontSize: 19, fontWeight: '900', lineHeight: 24 }}>
+          {item.title}
+        </Text>
+        <Text style={{ color: theme.colors.inkSoft, fontSize: 14, lineHeight: 21 }}>
+          {item.description}
+        </Text>
+      </View>
+    </View>
   </SurfaceCard>
 )
 
@@ -506,6 +591,17 @@ export const HomeScreen = () => {
         title="Jiji bargain radar"
         description="A separate lane for Nigerian bargain hunters. Jiji is useful, but it stays apart from trusted Jumia and Slot price truth."
       />
+
+      <View style={{ gap: theme.spacing.md }}>
+        <SectionHeader
+          eyebrow="How to use Decide"
+          title="Tap these places when you need the next step"
+          subtitle="A quick guide for finding phones, saving options, setting alerts, and comparing choices."
+        />
+        {HOW_TO_DECIDE.map((item, index) => (
+          <HowToDecideCard key={item.eyebrow} item={item} index={index} />
+        ))}
+      </View>
 
       <View style={{ gap: theme.spacing.md }}>
         <SectionHeader

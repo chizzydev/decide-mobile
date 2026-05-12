@@ -195,6 +195,7 @@ export const MarketplaceLeadFeed = ({
 }: MarketplaceLeadFeedProps) => {
   const router = useRouter()
   const visibleOffers = offers ?? []
+  const displayedOffers = compact ? visibleOffers.slice(0, 3) : visibleOffers
   const isReady = status === 'ready' && visibleOffers.length > 0
 
   return (
@@ -225,7 +226,7 @@ export const MarketplaceLeadFeed = ({
 
       {isReady ? (
         <View style={{ gap: theme.spacing.sm }}>
-          {visibleOffers.slice(0, compact ? 3 : 6).map((offer) => (
+          {displayedOffers.map((offer) => (
             <MarketplaceLeadCard key={offer.id} offer={offer} />
           ))}
         </View>

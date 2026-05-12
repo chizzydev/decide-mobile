@@ -266,9 +266,9 @@ the working rule is:
 
 This means `decide-web` becomes the active source of truth for the next acquisition-facing product wave, while mobile pauses new feature expansion until the web and backend version of that truth is stable.
 
-## Mobile v1.0.1 carry-forward queue
+## Mobile v1.0.2 live follow-up queue
 
-Any future `decide-web` change that affects a user-facing mobile-owned flow should be recorded here before the mobile app is rebuilt. The first post-1.0.0 parity carry-forward from web has now been implemented in `dm` code for the next APK/AAB build:
+Any future `decide-web` change that affects a user-facing mobile-owned flow should be recorded here before the mobile app is rebuilt. The live follow-up parity carry-forward from web has now been implemented in `dm` code for the next APK/AAB build:
 
 - Add explicit native sign-in gates for account-owned surfaces:
   - save/watchlist
@@ -298,11 +298,16 @@ Any future `decide-web` change that affects a user-facing mobile-owned flow shou
   - show Android-vs-iPhone context calls when the result is not an honest simple winner
   - surface category strengths for each phone
   - use the backend summary headline/subheadline in shareable compare snapshots.
+- Carry over the website's practical "How to use Decide" guide:
+  - explain Home, Advisor, Browse filters, Watchlist, Alerts, and Compare in simple language
+  - clarify that the round name-letter button opens account options and Watchlist
+  - remind users to tap phone cards for detail pages before setting alerts or comparing
+- Match the full website deals radar by showing all returned marketplace leads on the full marketplace screen, while keeping compact/home lists short.
 
 Build note:
 
 - These are mobile UI/app behavior changes, so they require a new APK/AAB build before users receive them.
 - The code implementation is done and passes `npm run typecheck`.
-- The next Android package should stay user-facing `v1.0.1`; EAS remote versioning owns the internal Android `versionCode`.
-- The `v1.0.1` APK candidate disables Android backup, keeps native tokens in `expo-secure-store`, enables release shrinking/minification, and turns off the development network inspector.
+- The next Android package should be user-facing `v1.0.2`; EAS remote versioning may still own the internal Android `versionCode`.
+- The `v1.0.2` APK candidate disables Android backup, keeps native tokens in `expo-secure-store`, enables release shrinking/minification, and turns off the development network inspector.
 - Once packaged, upload the new APK to `decide-web` and update any visible APK version/size copy there.

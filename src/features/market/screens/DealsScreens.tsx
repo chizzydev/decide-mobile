@@ -17,7 +17,8 @@ import type { PriceDropRadarItem } from '@/types/domain'
 import { formatCompactNaira, formatFullNaira } from '@/utils/formatNaira'
 
 const TODAY_FILTERS = { limit: 12, min_drop_ngn: 10_000 }
-const RADAR_FILTERS = { limit: 24, min_drop_ngn: 5_000 }
+const RADAR_FILTERS = { limit: 50, min_drop_ngn: 5_000 }
+const MARKETPLACE_LEAD_LIMIT = 50
 
 type DealsMode = 'today' | 'radar'
 
@@ -256,7 +257,7 @@ export const DealsScreen = ({ mode }: { mode: DealsMode }) => {
   })
   const marketplaceQuery = useQuery({
     queryKey: ['marketplace-leads', mode],
-    queryFn: () => getMarketplaceLeads(isToday ? 6 : 12),
+    queryFn: () => getMarketplaceLeads(isToday ? 6 : MARKETPLACE_LEAD_LIMIT),
   })
 
   const deals = query.data?.deals ?? []

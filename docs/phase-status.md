@@ -102,9 +102,9 @@ With Phase 1 frozen as stable, the next production phase should focus on:
 2. website-first implementation and design hardening across mobile-web and desktop surfaces
 3. mobile adaptation only after the new backend and website truth stabilize
 
-## Mobile v1.0.1 release candidate
+## Mobile v1.0.2 live follow-up build
 
-The next public APK is now prepared as `v1.0.1`. This build carries forward the website changes that affect account-owned retention, pricing clarity, support, and feedback flows:
+The next public APK is now prepared as `v1.0.2`. This build carries forward the website changes that affect account-owned retention, pricing clarity, support, feedback flows, marketplace depth, and first-time-user guidance:
 
 - native sign-in gates for save/watchlist, alerts, and result history
 - post-auth return-to-origin behavior for save/watchlist/login/register flows
@@ -121,6 +121,8 @@ The next public APK is now prepared as `v1.0.1`. This build carries forward the 
   - category picker for wrong price, recommendation quality, missing phone, app issues, payment/Alert Pro, and other feedback
   - include native screen/device context with the submitted feedback
 - mobile compare now consumes the newer backend decision context, including Android-vs-iPhone context calls, category strengths, and summary copy for shareable snapshots
+- native Home now includes the practical "How to use Decide" guide, explaining Home, Advisor, Browse filters, Watchlist, Alerts, and Compare in simple steps
+- the full mobile deals radar no longer caps marketplace cards at six items; compact/home surfaces still stay intentionally short
 
 Implementation status:
 
@@ -130,11 +132,11 @@ Implementation status:
   - Native session tokens remain stored through `expo-secure-store`.
   - release minification and resource shrinking are enabled.
   - development network inspector is disabled in the production Gradle settings.
-- Remaining release work is packaging/signing the `v1.0.1` APK/AAB and replacing the downloadable APK on `decide-web`.
+- Remaining release work is packaging/signing the `v1.0.2` APK/AAB and replacing the downloadable APK on `decide-web`.
 
 Carry-forward rule:
 
-- When a new `decide-web` change affects a mobile-owned user flow, document it in `docs/web-to-mobile-parity.md` and this `v1.0.1` queue before deciding whether it deserves an immediate mobile rebuild.
+- When a new `decide-web` change affects a mobile-owned user flow, document it in `docs/web-to-mobile-parity.md` and this live follow-up queue before deciding whether it deserves an immediate mobile rebuild.
 - Website-only changes, admin changes, and API-only production configuration changes should not automatically force a new mobile build.
 
 ## Current implementation map

@@ -3,7 +3,7 @@
     "name": "Decide",
     "slug": "decide-mobile",
     "scheme": "decide",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "plugins": [
@@ -13,7 +13,7 @@
       "typedRoutes": true
     },
     "android": {
-      "versionCode": 2,
+      "versionCode": 3,
       "package": "com.decide.mobile",
       "allowBackup": false,
       "adaptiveIcon": {
