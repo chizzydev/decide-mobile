@@ -128,12 +128,13 @@ The next public APK is now prepared as `v1.0.2`. This build carries forward the 
   - store-level verdicts on price rows where enough tracked-store context exists
   - deal-card verdicts for meaningful live drops
   - cautious fallback wording when the price sample is too weak for a confident verdict
+- native tracked-price blocks should inherit the website's market-confidence signal: `Trusted-store consistency`, `Stable price`, `Unstable price`, `Suspicious spread`, and `Weak stock`, based on stock count, trusted-store coverage, freshness, and store spread
 - native iPhone detail and guide surfaces should carry the new iPhone pricing explanation, including storage, region code, battery health, SIM/eSIM support, Face ID, warranty, source, and repair-history context for Nigerian buyers
 - native phone detail should inherit the website's `Best alternative right now` advisory panel, including current tracked price context, reason/caution bullets, cross-OS pressure tests where justified, and a direct Compare handoff
 
 Implementation status:
 
-- The earlier v1.0.2 parity items are implemented in the mobile codebase and pass `npm run typecheck`; the price fairness verdict, iPhone pricing-note, and best-alternative carry-forward items above are documented follow-up items for the next mobile adaptation pass.
+- The earlier v1.0.2 parity items are implemented in the mobile codebase and pass `npm run typecheck`; the price fairness verdict, market-confidence, iPhone pricing-note, and best-alternative carry-forward items above are documented follow-up items for the next mobile adaptation pass.
 - Android release hardening for this APK candidate is now applied:
   - Android backup is disabled with `allowBackup=false`.
   - Native session tokens remain stored through `expo-secure-store`.
