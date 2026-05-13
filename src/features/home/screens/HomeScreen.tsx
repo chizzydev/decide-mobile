@@ -17,6 +17,8 @@ import type { PhoneSummary, PriceDropRadarItem } from '@/types/domain'
 import { formatCompactNaira, formatFullNaira } from '@/utils/formatNaira'
 
 const BUDGET_WATCH_CAP_NGN = 250_000
+const HOME_RADAR_LIMIT = 50
+const HOME_MARKETPLACE_LEAD_LIMIT = 50
 
 const formatRelativeScan = (value: string | null | undefined) => {
   if (!value) return 'Waiting'
@@ -496,13 +498,13 @@ export const HomeScreen = () => {
   const router = useRouter()
   const user = useAuthStore((state) => state.user)
   const radarQuery = useQuery({
-    queryKey: ['home-price-drop-radar'],
-    queryFn: () => getPriceDropRadar({ limit: 12, min_drop_ngn: 5000 }),
+    queryKey: ['home-price-drop-radar', HOME_RADAR_LIMIT],
+    queryFn: () => getPriceDropRadar({ limit: HOME_RADAR_LIMIT, min_drop_ngn: 5000 }),
     staleTime: 60_000,
   })
   const marketplaceQuery = useQuery({
-    queryKey: ['home-marketplace-leads'],
-    queryFn: () => getMarketplaceLeads(6),
+    queryKey: ['home-marketplace-leads', HOME_MARKETPLACE_LEAD_LIMIT],
+    queryFn: () => getMarketplaceLeads(HOME_MARKETPLACE_LEAD_LIMIT),
     staleTime: 60_000,
   })
   const featuredQuery = useQuery({
