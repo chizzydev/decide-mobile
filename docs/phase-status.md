@@ -123,10 +123,17 @@ The next public APK is now prepared as `v1.0.2`. This build carries forward the 
 - mobile compare now consumes the newer backend decision context, including Android-vs-iPhone context calls, category strengths, and summary copy for shareable snapshots
 - native Home now includes the practical "How to use Decide" guide, explaining Home, Advisor, Browse filters, Watchlist, Alerts, and Compare in simple steps
 - the full mobile deals radar no longer caps marketplace cards at six items; compact/home surfaces still stay intentionally short
+- native phone detail and deals should now inherit the website's price fairness verdict layer:
+  - `Great deal`, `Fair price`, and `Overpriced` badges based on trusted tracked-store prices
+  - store-level verdicts on price rows where enough tracked-store context exists
+  - deal-card verdicts for meaningful live drops
+  - cautious fallback wording when the price sample is too weak for a confident verdict
+- native iPhone detail and guide surfaces should carry the new iPhone pricing explanation, including storage, region code, battery health, SIM/eSIM support, Face ID, warranty, source, and repair-history context for Nigerian buyers
+- native phone detail should inherit the website's `Best alternative right now` advisory panel, including current tracked price context, reason/caution bullets, cross-OS pressure tests where justified, and a direct Compare handoff
 
 Implementation status:
 
-- These items are implemented in the mobile codebase and pass `npm run typecheck`.
+- The earlier v1.0.2 parity items are implemented in the mobile codebase and pass `npm run typecheck`; the price fairness verdict, iPhone pricing-note, and best-alternative carry-forward items above are documented follow-up items for the next mobile adaptation pass.
 - Android release hardening for this APK candidate is now applied:
   - Android backup is disabled with `allowBackup=false`.
   - Native session tokens remain stored through `expo-secure-store`.

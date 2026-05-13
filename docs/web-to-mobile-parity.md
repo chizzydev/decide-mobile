@@ -96,10 +96,10 @@ Remaining shell difference:
 | Guided assistant | `src/app/(app)/assistant/page.tsx`, `src/components/assistant/AssistantShell.tsx`, `src/components/assistant/ResultsPanel.tsx`, `src/hooks/useAssistant.ts`, `src/store/assistantStore.ts` | Exact parity with native adaptation | Highest-priority flow. Must preserve guided vs AI mode toggle, step indicator, iOS brand skip logic, results hierarchy, fallback states, and compare integration. |
 | AI agent | `src/components/assistant/AgentPanel.tsx`, `src/hooks/useAgent.ts` | Exact parity with native adaptation | Must preserve free-form prompt box, catalog-derived brand understanding, Nigerian budget parsing, natural compare phrasing beyond `vs`, closest-match fallback behavior, ambiguous candidate resolution, mobile-first comparison cards with tracked configuration context, presentation cards, reasons, tradeoffs, alternatives, comparison rows, and action buttons. Mobile should call the backend assistant contract rather than reimplementing separate native brand/budget parsing. |
 | Browse phones | `src/app/(app)/phones/page.tsx`, `src/components/phone/PhoneFilters.tsx`, `src/components/phone/PhoneGrid.tsx`, `src/components/phone/PhoneCard.tsx` | Exact parity with native adaptation | Preserve search, OS filter, brand filter, budget filter, empty/error states, card anatomy, compare toggle, save button, and pricing/risk presentation. |
-| Phone detail | `src/app/(app)/phones/[slug]/page.tsx`, `src/components/phone/PriceAlertButton.tsx`, `src/components/phone/ReviewList.tsx` | Exact parity with native adaptation | Preserve breadcrumb intent conceptually, hero area, gray-market warning, price block, Decide scores, spec sheet, price alert, local support note, and reviews. |
+| Phone detail | `src/app/(app)/phones/[slug]/page.tsx`, `src/components/phone/PriceAlertButton.tsx`, `src/components/phone/ReviewList.tsx`, `src/lib/priceVerdict.ts`, `src/lib/bestAlternative.ts`, `src/components/shared/PriceDisplay.tsx`, `src/components/market/BestAlternativePanel.tsx` | Exact parity with native adaptation | Preserve breadcrumb intent conceptually, hero area, gray-market warning, price block, price fairness verdicts, best-alternative advisory panel, Decide scores, spec sheet, price alert, local support note, and reviews. |
 | Compare | `src/app/(app)/compare/page.tsx`, `src/components/layout/CompareTray.tsx`, `src/store/compareStore.ts` | Exact parity with native adaptation | Preserve compare tray, two-phone model, compare entry points, score section, price section, specs section. Side-by-side web layout should become native-friendly stacked or tabbed comparison on smaller screens. |
 | Analyze | `src/app/(app)/analyze/page.tsx`, `src/components/analyzer/AnalyzerPanel.tsx` | Exact parity with native adaptation | Preserve search-select-analyze flow, budget presets, custom budget entry, usage choices, verdict card, dealbreaker card, and alternatives section. |
-| Daily deals | `src/app/(app)/deals/today/page.tsx`, `src/app/(app)/deals/page.tsx`, `src/components/deals/DealCard.tsx` | Native parity with source-of-truth API | Preserve daily shortlist vs full radar distinction, tracked drop cards, verdict/detail/compare paths, empty state, and retention loops for watchlist, alerts, and compare. |
+| Daily deals | `src/app/(app)/deals/today/page.tsx`, `src/app/(app)/deals/page.tsx`, `src/components/deals/DealCard.tsx`, `src/lib/priceVerdict.ts` | Native parity with source-of-truth API | Preserve daily shortlist vs full radar distinction, tracked drop cards, price-drop fairness verdicts, verdict/detail/compare paths, empty state, and retention loops for watchlist, alerts, and compare. |
 | Brands | `src/app/(app)/brands/page.tsx` | Direct parity | Straightforward native screen. Secondary priority. |
 | Watchlist | `src/app/(app)/saved/page.tsx`, `src/components/phone/SaveButton.tsx`, `src/types/watchlist.ts`, `src/lib/watchDecision.ts` | Live parity with native adaptation | Mobile now consumes `/watchlist/me` instead of only the old saved-phone list. The screen includes saved count, alert coverage, recent movers, ownership signals, decision plans, smart compare pairs, alert creation, and watchlist removal. |
 | My Alerts | `src/app/(app)/alerts/page.tsx`, `src/components/phone/PriceAlertButton.tsx`, `src/lib/watchDecision.ts` | Live parity with native adaptation | Alerts are account-owned and now read together with Watchlist context: target/current/gap, focused variant, target-reached state, ownership-aware next action, compare handoff, and smart next-alert suggestions for unprotected watched phones. |
@@ -303,6 +303,19 @@ Any future `decide-web` change that affects a user-facing mobile-owned flow shou
   - clarify that the round name-letter button opens account options and Watchlist
   - remind users to tap phone cards for detail pages before setting alerts or comparing
 - Match the full website deals radar by showing all returned marketplace leads on the full marketplace screen, while keeping compact/home lists short.
+- Carry over the website price fairness verdict layer:
+  - show `Great deal`, `Fair price`, and `Overpriced` badges only where trusted tracked-store data supports the claim
+  - keep store-level verdicts on phone detail price rows so a higher Jumia/Slot price can be flagged against the tracked range
+  - show deal-card price-drop verdicts on daily/full deals radar cards
+  - preserve cautious copy for weak data rather than implying certainty
+- Carry over the new iPhone buying note on iPhone detail and guide surfaces:
+  - explain that storage, region code, battery health, SIM/eSIM support, Face ID, warranty, source, and repair history can make two units with the same model name cost different amounts
+  - keep the wording buyer-friendly and Nigeria-specific
+- Carry over the website's `Best alternative right now` phone-detail panel:
+  - choose a nearby tracked candidate from the current catalog rather than a static related-phone list
+  - allow cross-OS pressure tests, especially iPhone vs Android value checks, when the price lane and scores justify it
+  - show why the alternative deserves a look, what not to ignore, current tracked price context, and a direct Compare action
+  - keep the copy advisory and cautious rather than presenting the alternative as a guaranteed better buy
 
 Build note:
 
