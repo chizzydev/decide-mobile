@@ -23,6 +23,11 @@ import {
   StorePriceHistorySeries,
 } from '@/types/domain'
 import { formatCompactNaira, formatFullNaira } from '@/utils/formatNaira'
+import {
+  buildUsedPhoneRiskIndicators,
+  usedRiskToneLabel,
+  UsedPhoneRiskIndicator,
+} from '@/utils/usedPhoneRisk'
 
 const toneStyle: Record<EditorialTone, { borderColor: string; backgroundColor: string; textColor: string }> = {
   positive: {
@@ -122,6 +127,89 @@ const BulletList = ({ title, items }: { title: string; items: string[] }) => (
         Decide has no extra notes for this section yet.
       </Text>
     )}
+  </SurfaceCard>
+)
+
+const usedRiskColors = (tone: UsedPhoneRiskIndicator['tone']) => {
+  if (tone === 'danger') {
+    return { borderColor: '#FECACA', backgroundColor: '#FEF2F2', textColor: theme.colors.error }
+  }
+  if (tone === 'caution') {
+    return { borderColor: '#FDE68A', backgroundColor: theme.colors.warningSubtle, textColor: theme.colors.warning }
+  }
+  if (tone === 'safer') {
+    return { borderColor: '#99F6E4', backgroundColor: theme.colors.accentSubtle, textColor: theme.colors.accentBrand }
+  }
+  return { borderColor: theme.colors.stroke, backgroundColor: theme.colors.surfaceHigh, textColor: theme.colors.inkMuted }
+}
+
+const UsedRiskPanel = ({
+  title,
+  items,
+}: {
+  title: string
+  items: UsedPhoneRiskIndicator[]
+}) => (
+  <SurfaceCard style={{ gap: theme.spacing.md, borderColor: '#FDE68A', backgroundColor: '#FFFBEB' }}>
+    <View style={{ gap: 4 }}>
+      <Text
+        style={{
+          color: '#B45309',
+          fontSize: 11,
+          fontWeight: '900',
+          letterSpacing: 0.8,
+          textTransform: 'uppercase',
+        }}
+      >
+        Scam and risk signals
+      </Text>
+      <Text style={{ color: theme.colors.ink, fontSize: 17, fontWeight: '900' }}>
+        {title}
+      </Text>
+    </View>
+    <View style={{ gap: theme.spacing.sm }}>
+      {items.map((item) => {
+        const colors = usedRiskColors(item.tone)
+
+        return (
+          <SurfaceCard
+            key={`${item.title}-${item.tone}`}
+            style={{
+              gap: 5,
+              borderColor: colors.borderColor,
+              backgroundColor: colors.backgroundColor,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: theme.spacing.sm,
+              }}
+            >
+              <Text style={{ flex: 1, color: theme.colors.ink, fontSize: 14, fontWeight: '900' }}>
+                {item.title}
+              </Text>
+              <Text
+                style={{
+                  color: colors.textColor,
+                  fontSize: 10,
+                  fontWeight: '900',
+                  letterSpacing: 0.5,
+                  textTransform: 'uppercase',
+                }}
+              >
+                {usedRiskToneLabel(item.tone)}
+              </Text>
+            </View>
+            <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+              {item.detail}
+            </Text>
+          </SurfaceCard>
+        )
+      })}
+    </View>
   </SurfaceCard>
 )
 
@@ -653,6 +741,10 @@ export const UsedGuideScreen = () => {
         <StatCard label="Grey-market risk" value={phone.gray_market_risk} />
         <StatCard label="Local support" value={phone.local_support_quality ?? 'Unknown'} />
       </View>
+      <UsedRiskPanel
+        title="Used-phone scam/risk indicators"
+        items={buildUsedPhoneRiskIndicators(phone)}
+      />
       <BulletList title="Before meeting the seller" items={[
         'Confirm the advertised RAM/storage matches the exact variant you want.',
         'Ask for clear photos of the IMEI screen, battery health if available, ports, display edges, and any receipt.',

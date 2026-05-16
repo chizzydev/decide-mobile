@@ -131,10 +131,14 @@ The next public APK is now prepared as `v1.0.2`. This build carries forward the 
 - native tracked-price blocks should inherit the website's market-confidence signal: `Trusted-store consistency`, `Stable price`, `Unstable price`, `Suspicious spread`, and `Weak stock`, based on stock count, trusted-store coverage, freshness, and store spread
 - native iPhone detail and guide surfaces should carry the new iPhone pricing explanation, including storage, region code, battery health, SIM/eSIM support, Face ID, warranty, source, and repair-history context for Nigerian buyers
 - native phone detail should inherit the website's `Best alternative right now` advisory panel, including current tracked price context, reason/caution bullets, cross-OS pressure tests where justified, and a direct Compare handoff
+- native used checker and model-specific used guide screens should inherit the website's scam/risk indicator layer, including common scam patterns, model-specific lock/IMEI/region/repair checks, Nigeria-specific seller language, and explicit risk-tone badges
 
 Implementation status:
 
-- The earlier v1.0.2 parity items are implemented in the mobile codebase and pass `npm run typecheck`; the price fairness verdict, market-confidence, iPhone pricing-note, and best-alternative carry-forward items above are documented follow-up items for the next mobile adaptation pass.
+- The earlier v1.0.2 parity items are implemented in the mobile codebase.
+- The advisory carry-forward pass is now implemented in native screens too: price fairness verdicts, market-confidence, iPhone pricing-note coverage through the must-check panels, best-alternative phone detail guidance, and used-phone scam/risk indicators.
+- The daily and full market radar routes now request the broader live-drop and Jiji lead sets, while compact Home previews remain intentionally short.
+- `npm run typecheck` passes for this parity pass.
 - Android release hardening for this APK candidate is now applied:
   - Android backup is disabled with `allowBackup=false`.
   - Native session tokens remain stored through `expo-secure-store`.

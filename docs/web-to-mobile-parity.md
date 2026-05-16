@@ -303,6 +303,7 @@ Any future `decide-web` change that affects a user-facing mobile-owned flow shou
   - clarify that the round name-letter button opens account options and Watchlist
   - remind users to tap phone cards for detail pages before setting alerts or comparing
 - Match the full website deals radar by showing all returned marketplace leads on the full marketplace screen, while keeping compact/home lists short.
+- Keep live-drop and Jiji lead counts aligned with the broader radar fetches so preview surfaces do not imply that Decide only found the first small batch.
 - Carry over the website price fairness verdict layer:
   - show `Great deal`, `Fair price`, and `Overpriced` badges only where trusted tracked-store data supports the claim
   - keep store-level verdicts on phone detail price rows so a higher Jumia/Slot price can be flagged against the tracked range
@@ -321,6 +322,11 @@ Any future `decide-web` change that affects a user-facing mobile-owned flow shou
   - allow cross-OS pressure tests, especially iPhone vs Android value checks, when the price lane and scores justify it
   - show why the alternative deserves a look, what not to ignore, current tracked price context, and a direct Compare action
   - keep the copy advisory and cautious rather than presenting the alternative as a guaranteed better buy
+- Carry over the website used-phone scam/risk indicator layer:
+  - show common scam indicators on the used checker before users open a model guide
+  - show model-specific risk cards on `/used/[slug]`, including gray-market risk, old-stock claims, weak repair support, iCloud/FRP locks, IMEI/network checks, region/software issues, and hidden repair history
+  - keep Nigeria-specific seller language such as tokunbo, UK/US used, converted, locked, activation, and repair-story checks
+  - use clear risk tones such as high risk, verify hard, watch closely, and lower risk
 
 Build note:
 
@@ -328,4 +334,4 @@ Build note:
 - The code implementation is done and passes `npm run typecheck`.
 - The next Android package should be user-facing `v1.0.2`; EAS remote versioning may still own the internal Android `versionCode`.
 - The `v1.0.2` APK candidate disables Android backup, keeps native tokens in `expo-secure-store`, enables release shrinking/minification, and turns off the development network inspector.
-- Once packaged, upload the new APK to `decide-web` and update any visible APK version/size copy there.
+- Once packaged, upload the new APK to `decide-web` and update the visible APK upload date there. Keep the public version/package unchanged unless a release intentionally bumps them.

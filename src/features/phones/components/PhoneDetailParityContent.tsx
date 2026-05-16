@@ -18,9 +18,12 @@ import { theme } from '@/constants/theme'
 import { useCompareStore } from '@/features/compare/state/compare-store'
 import { PriceAlertSheet } from '@/features/phones/components/PriceAlertSheet'
 import { PhoneReviewsParitySection } from '@/features/phones/components/PhoneReviewsParitySection'
-import { ComparePhone, MarketplaceOffer, PhoneSummary } from '@/types/domain'
+import { ComparePhone, CurrentPrice, MarketplaceOffer, PhoneSummary } from '@/types/domain'
+import { getBestAlternative } from '@/utils/bestAlternative'
 import { formatCompactNaira, formatFullNaira } from '@/utils/formatNaira'
+import { getMarketConfidence, getMarketConfidenceColors } from '@/utils/marketConfidence'
 import { getPriceFreshness } from '@/utils/priceFreshness'
+import { getPriceVerdict, getPriceVerdictColors, PriceVerdict } from '@/utils/priceVerdict'
 
 const Divider = () => (
   <View
@@ -52,14 +55,17 @@ const PriceCard = ({
   inStock,
   url,
   scrapedAt,
+  verdict,
 }: {
   store: string
   price: number
   inStock: boolean
   url: string | null
   scrapedAt: string
+  verdict?: PriceVerdict | null
 }) => {
   const freshness = getPriceFreshness(scrapedAt)
+  const verdictColors = verdict ? getPriceVerdictColors(verdict.tone) : null
   return (
   <SurfaceCard
     style={{
@@ -99,6 +105,34 @@ const PriceCard = ({
       </View>
       <InlinePill label={inStock ? 'In stock' : 'Out of stock'} tone={inStock ? 'accent' : 'muted'} />
     </View>
+    {verdict && verdictColors ? (
+      <View
+        style={{
+          gap: 4,
+          paddingHorizontal: theme.spacing.sm,
+          paddingVertical: theme.spacing.sm,
+          borderRadius: theme.radii.lg,
+          borderWidth: 1,
+          borderColor: verdictColors.borderColor,
+          backgroundColor: verdictColors.backgroundColor,
+        }}
+      >
+        <Text
+          style={{
+            color: verdictColors.textColor,
+            fontSize: 11,
+            fontWeight: '900',
+            letterSpacing: 0.6,
+            textTransform: 'uppercase',
+          }}
+        >
+          {verdict.label}
+        </Text>
+        <Text style={{ color: theme.colors.inkSoft, fontSize: 12, lineHeight: 18 }}>
+          {verdict.detail}
+        </Text>
+      </View>
+    ) : null}
     {url ? (
       <Pressable onPress={() => void Linking.openURL(url)}>
         <Text style={{ color: theme.colors.accentBrand, fontSize: 12, fontWeight: '700' }}>
@@ -344,6 +378,150 @@ const pushSlugRoute = (
   router.push({ pathname, params: { slug } } as never)
 }
 
+const MarketConfidencePanel = ({
+  confidence,
+}: {
+  confidence: NonNullable<ReturnType<typeof getMarketConfidence>>
+}) => {
+  const colors = getMarketConfidenceColors(confidence.tone)
+
+  return (
+    <SurfaceCard
+      style={{
+        gap: theme.spacing.sm,
+        borderColor: colors.borderColor,
+        backgroundColor: colors.backgroundColor,
+      }}
+    >
+      <View style={{ gap: 4 }}>
+        <Text
+          style={{
+            color: colors.textColor,
+            fontSize: 11,
+            fontWeight: '900',
+            letterSpacing: 0.8,
+            textTransform: 'uppercase',
+          }}
+        >
+          Market confidence
+        </Text>
+        <Text style={{ color: theme.colors.ink, fontSize: 17, fontWeight: '900' }}>
+          {confidence.label}
+        </Text>
+        <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+          {confidence.detail}
+        </Text>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+        {confidence.signals.map(([label, value]) => (
+          <SurfaceCard
+            key={label}
+            style={{ flex: 1, minWidth: 118, gap: 3, backgroundColor: 'rgba(255, 255, 255, 0.72)' }}
+          >
+            <Text
+              style={{
+                color: theme.colors.inkMuted,
+                fontSize: 10,
+                fontWeight: '900',
+                letterSpacing: 0.5,
+                textTransform: 'uppercase',
+              }}
+            >
+              {label}
+            </Text>
+            <Text style={{ color: theme.colors.ink, fontSize: 13, fontWeight: '900' }}>
+              {value}
+            </Text>
+          </SurfaceCard>
+        ))}
+      </View>
+    </SurfaceCard>
+  )
+}
+
+const BestAlternativePanel = ({
+  currentSlug,
+  alternative,
+}: {
+  currentSlug: string
+  alternative: NonNullable<ReturnType<typeof getBestAlternative>>
+}) => {
+  const router = useRouter()
+
+  return (
+    <SurfaceCard style={{ gap: theme.spacing.md, borderColor: '#BFE8E2', backgroundColor: theme.colors.surface }}>
+      <View style={{ gap: theme.spacing.sm }}>
+        <Text
+          style={{
+            color: theme.colors.accentBrand,
+            fontSize: 11,
+            fontWeight: '900',
+            letterSpacing: 0.8,
+            textTransform: 'uppercase',
+          }}
+        >
+          Best alternative right now
+        </Text>
+        <View style={{ flexDirection: 'row', gap: theme.spacing.sm, alignItems: 'center' }}>
+          <PhoneThumbnail
+            imageUrl={alternative.phone.image_url}
+            name={alternative.phone.name}
+            size={58}
+          />
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={{ color: theme.colors.ink, fontSize: 17, fontWeight: '900' }}>
+              {alternative.phone.name}
+            </Text>
+            <Text style={{ color: theme.colors.inkSoft, fontSize: 12 }}>
+              {alternative.phone.brand_name} - {formatCompactNaira(alternative.price)}
+            </Text>
+          </View>
+          {alternative.isCrossOs ? <InlinePill label="Cross-OS" tone="muted" /> : null}
+        </View>
+      </View>
+
+      <View style={{ gap: theme.spacing.xs }}>
+        {alternative.reasons.slice(0, 2).map((reason) => (
+          <Text key={reason} style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+            {'\u2022'} {reason}
+          </Text>
+        ))}
+        {alternative.cautions.slice(0, 1).map((caution) => (
+          <Text key={caution} style={{ color: '#92400E', fontSize: 13, lineHeight: 20 }}>
+            {'\u2022'} {caution}
+          </Text>
+        ))}
+      </View>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+        <View style={{ flex: 1, minWidth: 140 }}>
+          <AppButton
+            fullWidth
+            variant="secondary"
+            onPress={() =>
+              router.push({
+                pathname: '/compare',
+                params: { slug_a: currentSlug, slug_b: alternative.phone.slug },
+              } as never)
+            }
+          >
+            Compare both
+          </AppButton>
+        </View>
+        <View style={{ flex: 1, minWidth: 140 }}>
+          <AppButton
+            fullWidth
+            variant="ghost"
+            onPress={() => pushSlugRoute(router, '/phones/[slug]', alternative.phone.slug)}
+          >
+            View alternative
+          </AppButton>
+        </View>
+      </View>
+    </SurfaceCard>
+  )
+}
+
 const NearbyPhoneRow = ({
   phone,
   price,
@@ -509,7 +687,7 @@ export const PhoneDetailParityContent = () => {
       null
     )
   }, [selectedVariantId, trackedVariants])
-  const selectedPrices = useMemo(
+  const selectedPrices = useMemo<CurrentPrice[]>(
     () =>
       selectedVariant?.prices.length
         ? selectedVariant.prices
@@ -529,6 +707,10 @@ export const PhoneDetailParityContent = () => {
 
   const phoneData = phoneQuery.data ?? null
   const referencePrice = lowestInStockPrice ?? lowestAnySelectedPrice
+  const marketConfidence = useMemo(
+    () => getMarketConfidence(selectedPrices),
+    [selectedPrices]
+  )
   const currentPhoneCompare = phoneData ? mapPhoneToComparePhone(phoneData) : null
   const compareSlots = getFilledSlots()
 
@@ -537,11 +719,10 @@ export const PhoneDetailParityContent = () => {
   )
 
   const nearbyPhonesQuery = useQuery({
-    queryKey: ['phone-detail-nearby', phoneData?.slug, phoneData?.os_type, referencePrice],
+    queryKey: ['phone-detail-nearby', phoneData?.slug, referencePrice],
     queryFn: () =>
       getPhones({
-        limit: 8,
-        os_type: phoneData!.os_type,
+        limit: 36,
         min_price: referencePrice
           ? Math.max(20_000, Math.floor(referencePrice * 0.72))
           : undefined,
@@ -549,6 +730,14 @@ export const PhoneDetailParityContent = () => {
       }),
     enabled: Boolean(phoneData),
   })
+
+  const bestAlternative = useMemo(
+    () =>
+      phoneData
+        ? getBestAlternative(phoneData, nearbyPhonesQuery.data ?? [], referencePrice)
+        : null,
+    [nearbyPhonesQuery.data, phoneData, referencePrice]
+  )
 
   const nearbyPhones = useMemo(() => {
     if (!phoneData) return []
@@ -838,6 +1027,12 @@ export const PhoneDetailParityContent = () => {
             ) : null}
           </View>
 
+          {marketConfidence ? <MarketConfidencePanel confidence={marketConfidence} /> : null}
+
+          {bestAlternative ? (
+            <BestAlternativePanel currentSlug={phone.slug} alternative={bestAlternative} />
+          ) : null}
+
           <SurfaceCard
             style={{
               gap: theme.spacing.sm,
@@ -1080,6 +1275,7 @@ export const PhoneDetailParityContent = () => {
                 inStock={price.in_stock}
                 url={price.url}
                 scrapedAt={price.scraped_at}
+                verdict={getPriceVerdict(price.price_ngn, selectedPrices)}
               />
             ))}
           </View>

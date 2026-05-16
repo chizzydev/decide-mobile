@@ -15,8 +15,9 @@ import { STORE_LABELS } from '@/constants/assistant'
 import { theme } from '@/constants/theme'
 import type { PriceDropRadarItem } from '@/types/domain'
 import { formatCompactNaira, formatFullNaira } from '@/utils/formatNaira'
+import { getDealPriceVerdict, getPriceVerdictColors } from '@/utils/priceVerdict'
 
-const TODAY_FILTERS = { limit: 12, min_drop_ngn: 10_000 }
+const TODAY_FILTERS = { limit: 50, min_drop_ngn: 10_000 }
 const RADAR_FILTERS = { limit: 50, min_drop_ngn: 5_000 }
 const MARKETPLACE_LEAD_LIMIT = 50
 
@@ -123,6 +124,8 @@ const DealCard = ({ deal }: { deal: PriceDropRadarItem }) => {
   const router = useRouter()
   const dropPercent = getDropPercentLabel(deal)
   const storeLabel = STORE_LABELS[deal.store] ?? deal.store
+  const priceVerdict = getDealPriceVerdict(deal)
+  const verdictColors = priceVerdict ? getPriceVerdictColors(priceVerdict.tone) : null
 
   return (
     <SurfaceCard style={{ gap: theme.spacing.md }}>
@@ -160,6 +163,31 @@ const DealCard = ({ deal }: { deal: PriceDropRadarItem }) => {
         {dropPercent ? <InlinePill label={dropPercent} tone="accent" /> : null}
         {deal.in_stock ? <InlinePill label="In stock" tone="muted" /> : null}
       </View>
+
+      {priceVerdict && verdictColors ? (
+        <SurfaceCard
+          style={{
+            gap: 4,
+            borderColor: verdictColors.borderColor,
+            backgroundColor: verdictColors.backgroundColor,
+          }}
+        >
+          <Text
+            style={{
+              color: verdictColors.textColor,
+              fontSize: 11,
+              fontWeight: '900',
+              letterSpacing: 0.7,
+              textTransform: 'uppercase',
+            }}
+          >
+            {priceVerdict.label}
+          </Text>
+          <Text style={{ color: theme.colors.inkSoft, fontSize: 13, lineHeight: 20 }}>
+            {priceVerdict.detail}
+          </Text>
+        </SurfaceCard>
+      ) : null}
 
       {deal.ownership ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
@@ -257,7 +285,7 @@ export const DealsScreen = ({ mode }: { mode: DealsMode }) => {
   })
   const marketplaceQuery = useQuery({
     queryKey: ['marketplace-leads', mode],
-    queryFn: () => getMarketplaceLeads(isToday ? 6 : MARKETPLACE_LEAD_LIMIT),
+    queryFn: () => getMarketplaceLeads(MARKETPLACE_LEAD_LIMIT),
   })
 
   const deals = query.data?.deals ?? []
