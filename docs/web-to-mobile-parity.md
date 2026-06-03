@@ -327,6 +327,11 @@ Any future `decide-web` change that affects a user-facing mobile-owned flow shou
   - show model-specific risk cards on `/used/[slug]`, including gray-market risk, old-stock claims, weak repair support, iCloud/FRP locks, IMEI/network checks, region/software issues, and hidden repair history
   - keep Nigeria-specific seller language such as tokunbo, UK/US used, converted, locked, activation, and repair-story checks
   - use clear risk tones such as high risk, verify hard, watch closely, and lower risk
+- Carry over the website's new pricing-intent landing surfaces built from tracked-store data:
+  - web now exposes dedicated pages for `/phones/[slug]/price-history`, `/phones/[slug]/cheapest-price`, `/phones/[slug]/price-in-nigeria-today`, `/phones/[slug]/price-drop`, `/phones/[slug]/price-in-jumia`, and `/phones/[slug]/price-in-slot`
+  - mobile does not need one-to-one SEO routes, but it should preserve the same intent coverage inside native detail and decision flows
+  - native detail should eventually expose direct paths for buyers asking "price history", "cheapest price", "today's price", "has the price dropped", and store-specific Jumia/Slot reads for the selected variant
+  - keep the wording advisory and buyer-search-friendly so web remains the acquisition machine while mobile stays the owned-experience counterpart
 
 Build note:
 
