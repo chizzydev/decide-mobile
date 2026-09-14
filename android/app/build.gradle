@@ -3,6 +3,23 @@ apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
 def projectRoot = rootDir.getAbsoluteFile().getParentFile().getAbsolutePath()
+def releaseSigningPropertiesFile = rootProject.file("decide-release.properties")
+def releaseSigningProperties = new Properties()
+if (releaseSigningPropertiesFile.exists()) {
+    releaseSigningPropertiesFile.withInputStream { stream ->
+        releaseSigningProperties.load(stream)
+    }
+}
+def isReleaseBuildTask = gradle.startParameter.taskNames.any { taskName ->
+    taskName.toLowerCase().contains("release")
+}
+def releaseSigningValue = { propertyName ->
+    def value = releaseSigningProperties[propertyName] ?: System.getenv(propertyName)
+    if (!value && isReleaseBuildTask) {
+        throw new GradleException("Missing Android release signing value: ${propertyName}")
+    }
+    return value
+}
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -104,15 +121,22 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            def releaseStoreFile = releaseSigningValue("DECIDE_RELEASE_STORE_FILE")
+            if (releaseStoreFile) {
+                storeFile rootProject.file(releaseStoreFile)
+                storePassword releaseSigningValue("DECIDE_RELEASE_STORE_PASSWORD")
+                keyAlias releaseSigningValue("DECIDE_RELEASE_KEY_ALIAS")
+                keyPassword releaseSigningValue("DECIDE_RELEASE_KEY_PASSWORD")
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds

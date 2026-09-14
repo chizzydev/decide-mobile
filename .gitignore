@@ -22,7 +22,10 @@ android/build/
 android/app/build/
 android/app/.cxx/
 android/local.properties
+android/decide-release.properties
+android/app/src/main/assets/adi-registration.properties
 android/app/debug.keystore
+android/keystores/
 *.keystore
 *.jks
 *.apk
